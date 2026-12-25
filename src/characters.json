@@ -101,7 +101,7 @@
     "id": "ballerina",
     "file": "./assets/drawings/IMG_3263.png",
     "name": "Ballettdanseren",
-    "behavior": "static",
+    "behavior": "roaming",
     "description": "Ballettdanser med lukkede øyne, armene i bue over hodet, vid kjole og snørede ballettsko."
   },
   {
