@@ -17,7 +17,7 @@ Begrepet «karakter» brukes bredt (både skapninger og landemerker/bygg).
 - **Personlighet / bevegelsesprofiler:**
   - *Statisk landemerke* (f.eks. festning): Står i ro, evt. med subtile effekter (flagg, røyk, lys).
   - *Vandrende skapning* (f.eks. kanin): Beveger seg rolig i terrenget innenfor en radius, unngår å gå gjennom andre entiteter og følger terrenghøyden.
-  - *Andre varianter* (ved behov): Stående/svaiende eller patruljerende.
+  - *Andre varianter* (ved behov): Stående/svaiende, følger annen karakter eller patruljerende.
 - **Konfigurerbarhet:** En enkel manifest-fil (f.eks. `src/characters.json` eller metadata i kode) som kobler bildefil, tittel, rolle/type og evt. notater fra `notes.md`.
 
 ## 4. Styring og kamera
@@ -40,9 +40,13 @@ Begrepet «karakter» brukes bredt (både skapninger og landemerker/bygg).
 
 ## 7. MVP (Første leveranse)
 1. Grunnscene med terreng, bekk, himmel, sol og WASD + muse-look.
-2. Minst 2–3 entiteter med ulik oppførsel (f.eks. én statisk festning og én bevegelig figur).
+2. Minimum 2–3 karakterer/entiteter som har ulik oppførsel (f.eks. én statisk festning og én bevegelig/roaming figur).
 3. Fungerende nærhetsvindu (~1/4 skjerm på desktop) som åpnes og lukkes basert på avstand.
-4. Enkel oversikt/HUD (f.eks. antall oppdagede karakterer og kort hjelpetekst).
+4. Enkel oversikt/HUD (vis antall oppdagede og gjenstående karakterer, og kort hjelpetekst).
+5. Enkel meny overlay, f.eks. ved trykk på ESC på tastatur. Valg kan omfatte "start på nytt" og "hjelp".
+6. Karakterene utplasseres tilfeldige steder i 3D-verdenen ved oppstart av ett spill. Karakterene må plasseres med tilstrekkelig avstand fra hverandre i 3D verdenen - slik at spiller må lete for å finne den neste karakteren.
+7. Ved nytt spill velges 10 karakterer tilfeldig fra karakter-biblioteket, det blir oppgave for spiller å finne alle 10.
+8. Når alle 10 karakterer er funnet vises det en tekst på skjermen; f.eks. "Gratulerer, du har funnet alle karakterene. Trykk start på nytt for å oppdage nye karakterer.". Spiller kan da velge mellom "start på nytt" og "fortsett".
 
 ## 8. Ikke med i v1 (bevisst utsatt)
 - Flerspiller, avansert fysikkmotor eller kampsystem.
