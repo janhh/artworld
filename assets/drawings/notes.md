@@ -1,5 +1,7 @@
 # Bildetolkninger
 
+I denne filen kan du finne tolkninger av bildefilene i samme mappe. Mulighet for skrivefeil, unøyaktigheter er til stede, men hensikten med denne filen er å gjøre det lettere for AI å forstå hva vi ser. Alle bildefilene viser bilder av tegner og lignende som er laget av ei jente, og bildene er tatt på ulike tidspunkter/år.
+
 ## IMG_1067.png
 
 Hode og overkropp til en veldig søt katt. I bakgrunnen kan vi se en regnbue som bukter seg bak ryggen til katten. Katten er i hovedsak hvit, men pelsen har en ett regnbuemønster på hodet til katten.
@@ -30,13 +32,13 @@ Dette bildet er tatt av en side i tegnebok. Øverst, høyre-hjørnet og nederst 
 
 ## IMG_3259.png
 
-Nok ett bilde fra en side i tegnebok. Denne tegningen har ett påsketilsnitt, det mest iøyenfallende er den store sirkelen som er litt til høyre i bildet: Dette er en veldig stor kylling. Til venstre for den store kyllingen er det en liten katt. Katten kan være en enhjørning-katt, for den har horn i regnbuefarger. Min tolkning av figuren helt til høyre, er at det er ett hønsehus med stige til inngangen. Jeg tipper kyllingen ikke har noe å frykte for katten sin kyllingen er mange ganger større.
+Nok ett bilde fra en side i tegnebok. Denne tegningen har ett påsketilsnitt, det mest iøyenfallende er den store sirkelen som er litt til høyre i bildet: Dette er en veldig stor kylling. Til venstre for den store kyllingen er det en liten katt. Katten kan være en enhjørning-katt, for den har horn i regnbuefarger. Min tolkning av figuren helt til venstre (til venstre for enhjørning-katt), er at det er ett hønsehus med stige til inngangen. Jeg tipper kyllingen ikke har noe å frykte for katten sin kyllingen er mange ganger større.
 
 ## IMG_3260.png
 
 Vi ser to sider i tegnebok. Jeg beskriver disse hver for seg; "venstre" og "høyre" ark.
 
-Venstre: Jeg tror dette skal forestille en "squishmallow-enhjørning" med sommerfuggelvinger, og ett horn i regnbuefarger. I bakgrunnen ser jeg tre stjerner.
+Venstre: Jeg tror dette skal forestille en "squishmallow-enhjørning" med sommerfuggelvinger, og ett horn i regnbuefarger. I bakgrunnen ser jeg tre stjerner. "Squishmallow" er en mellomting mellom en bamse og en pute, disse er veldig myke og kommer i store størrelser, selges på legetøysbutikker.
 
 Høyre: En gnager med snekkerbukse. Det er antagelig en jente, siden den har en rosa sløyfe på ene øret. Første tanke er at dette er en mus, men med den lange halen og de runde mørke øynene så tenker jeg at røyskatt er det mest treffende.
 
@@ -61,18 +63,70 @@ En side i tegnebok. Vi ser en mann (?) som vanner en fin blomst med røde blomst
 En side i tegnebok. Vi ser en høne eller hane med fire føtter. Nebbet er åpent og hodet vender litt oppover, det ser nesten ut som at den galer. Så vi kan forestille oss at dette er en hane siden haner liker å gale når solen står opp (ikke så vanlig at de har fire føtter).
 
 ## IMG_3267.png
+
+En side i tegnebok, med illustrasjon av en figur i fra to vinkler. Figuren er illustrert to ganger, øverste delen av siden viser figuren foran mens nederste delen av siden viser figuren fra siden. Figuren har "squishmallow" lignende trekk. Figuren minner meg om et marsvin, men med noen ekstra fantasitrekk. Marsvinet enhjørninghorn og rød sløyfe. I tillegg har den røde sommerfuggelvinger. I topp-venstre hjørne av siden står det "påske I hjerte U Sofie". Jeg tolker det som om barnet er veldig begeistret for påske. Kanskje ble denne tegningen laget rundt påsketider?
+
 ## IMG_3268.png
+
+Bilde av fire hvite kaniner. Det kan være en mor med tre barn. Den største kaninen (mor), er midt i bildet. Hun ser litt alvorlig eller fokusert ut, med store glitrende øyne. Kanskje hun passer på barna sine? De tre kanin-barna ser mer avslappet ut og koser seg tydeligvis. De tre barna fra toppen; blunker og har en stor fortann, spiser en gulrot og ser fornøyd ut, og det siste kanin-barnet ser tilfreds ut med mysende øyne. Dette er tydeligvis ett sommermotiv, med sol, regnbue og en blomst.
+
 ## IMG_3269.png
+
+I denne tegningen ser vi overkroppen til en kjent figur fra YouTube; Banban fra "Garden of Banban".
+
 ## IMG_3270.png
+
+I denne tegningen ser vi en søt kanin som blir klappet av ett menneske. Vi ser bare hånden til menneske, kanskje er det eieren. En tankeboble fra menneske viser ett hjerte, så mennesket er tydeligvis glad i kaninen. I bildet ser vi bildet av en gulrot som svever, og en gulrot som henger i en snor. Til høyre for kaninen ser vi en gul sirkel, dette er sengen til kaninen. Det ser veldig ut som at dette er hjemmet til kaninen og at noen viser omsorg for kaninen, og passer på at kaninen har det bra.
+
 ## IMG_3271.png
+
+En side fra tegnebok. Dette er i følge barnet ett bilde av en hamster. Hamsteret har enhjørninghorn med sløyfe, og vinger.
+
 ## IMG_3272.png
+
+En side fra tegnebok. Denne tegningen viser en søt dinosaur som står ute i skogen.
+
 ## IMG_3273.png
+
+En side fra tegnebok. Denne tegningen viser en glad ape. Tegningen viser ikke hele apen, men barnet har fått med hele hodet overkroppen og halen.
+
 ## IMG_3274.png
+
+En dobbelside i tegnebok. Denne tegningen viser en "pumkinkatt", altså en krysning mellom gresskar og en katt. Pumpkinkatten har store glitrende øyne.
+
 ## IMG_4676.png
+
+Vi ser en tegning der omrisset av figuren er klippet ut og ligger på ett bord. I tegningen ser vi to seler, en mørk-grå sel som svømmer nedover, og en lys sel som svømmer oppover (nesten som yin og yang). I tegningen har barnet også fått med endel av omgivelsene til selene, luftbobler, glassmagnet, fisk og sjøgress.
+
 ## IMG_4716.png
+
+Dette bildet viser mer enn et tegning på ett ark. Barnet har også klippet arket og laget en bærbar spillkonsoll. Ytterste delen på konsollet har kontroller og knapper for å styre spillet. I rammen i midten finner vi skjermen på spillkonsollet. På skjermen ser vi en rosa raserbil. Bilen er tegnet på ett eget ark som kan bevege seg slik at vi kan leke at bilen beveger seg over skjermen. Rundt bilen ser vi en bilbane og en mållinje helt til venstre (retningen som bilen kjører er fra høyre mot venstre).
+
 ## IMG_4775.png
+
+Vi ser bilde av en tegning, hovedkarakteren i dette bile er en søt mus med store glitrende øyne. Rundt musen svever det ulike ting, vi gjenkjenner: marihøne, ost, en smeltet ost, en vanndråpe, en emoji-figur, en åpen sjokolade, en stjerne, sløyfe, jordbær, og noen andre ting vi ikke er helt sikre på. I høyre-nedre hjørnet av tegningen er det en regnbue og stjernehimmel. Vi ser litt av fingrene til barnet helt nede til høyre i bildet, dette er ikke endel av tegningen.
+
 ## IMG_5883.png
+
+Vi ser ett maleri av fire fugler i ett tre. Sannsynligvis ett vannmalingsbilde.
+
 ## IMG_5943.png
+
+Vi ser en tegning av en grønn pappegøye som sitter i ett tre. I bakgrunnen kan vi se hus, vann/elv, og ett landskap med små fjell og trær.
+
 ## IMG_5944.png
+
+Vi ser en tegning av en lodden bie. Ut fra skyggen å bedømme så er nok ikke dette en bie som ikke befinner seg i luften. Kanskje spaserer det over ett hvit ark?
+
 ## IMG_5976.png
+
+Vi ser en tegning av en søt goth jente med halloween bøtte utformet som ett gresskar. Jenten ser veldig anime-inspirert ut. Jenten har små huggtenner og store blå øyne, samt ører og en kattehale.
+
 ## IMG_5978.png
+
+I dette bildet er det hele fire tegninger.
+
+Det store bildet øverst er ett maleri av en festning som står på toppen av ett fjell. I forgrunnen ser vi noen høye trær med blå bakgrunn. Den blå bakgrunnen kan være vann (f.eks. en innsjø). Bak vannet reiser det seg ett fjell, og på toppen av fjellet ser vi festningen. Vi må anta at dette er ett stort byggverk, det har ett stort tårn.
+
+Tegningene under det store maleriet, fra venstre mot høyre: Hode av en giraff, en pusikatt på grønn plen og sol i bakgrunnen, og karakteren Pomni fra "The Amazing Digital Circus".
+
