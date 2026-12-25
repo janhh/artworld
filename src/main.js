@@ -1,0 +1,355 @@
+// main.js – oppstart, spilltilstand, HUD, nærhetsvindu og meny.
+
+import * as THREE from 'three';
+import { createWorld } from './world.js';
+import { FirstPersonControls } from './controls.js';
+import {
+  CHARACTER_PICK_COUNT,
+  createCharacterField,
+  loadCharacters,
+  optimizedImagePath,
+} from './characters.js';
+
+const dom = {
+  canvas: document.getElementById('scene'),
+  hud: document.getElementById('hud'),
+  hudFound: document.getElementById('hud-found'),
+  hudTotal: document.getElementById('hud-total'),
+  hudRemaining: document.getElementById('hud-remaining'),
+  hudBarFill: document.getElementById('hud-bar-fill'),
+  drawingWindow: document.getElementById('drawing-window'),
+  drawingImage: document.getElementById('drawing-image'),
+  drawingTitle: document.getElementById('drawing-title'),
+  drawingDesc: document.getElementById('drawing-desc'),
+  hint: document.getElementById('hint'),
+  joystick: document.getElementById('joystick'),
+  joystickKnob: document.getElementById('joystick-knob'),
+  btnMenu: document.getElementById('btn-menu'),
+  loading: document.getElementById('loading'),
+  startScreen: document.getElementById('start-screen'),
+  startStatus: document.getElementById('start-status'),
+  btnStart: document.getElementById('btn-start'),
+  menu: document.getElementById('menu'),
+  btnResume: document.getElementById('btn-resume'),
+  btnRestart: document.getElementById('btn-restart'),
+  btnHelp: document.getElementById('btn-help'),
+  helpBox: document.getElementById('help-box'),
+  complete: document.getElementById('complete'),
+  btnCompleteContinue: document.getElementById('btn-complete-continue'),
+  btnCompleteRestart: document.getElementById('btn-complete-restart'),
+};
+
+const state = {
+  phase: 'boot', // boot | start | loading | playing | paused | complete
+  manifest: [],
+  field: null,
+  shownEntityId: null,
+  celebrated: false,
+  starting: false,
+  token: 0,
+  menuOpenedAt: 0,
+};
+
+let renderer;
+let scene;
+let camera;
+let world;
+let controls;
+let elapsed = 0;
+let lastTime = 0;
+
+start();
+
+async function start() {
+  try {
+    renderer = new THREE.WebGLRenderer({
+      canvas: dom.canvas,
+      antialias: true,
+      powerPreference: 'high-performance',
+    });
+  } catch {
+    showFatal('Nettleseren din støtter ikke WebGL. Prøv en nyere nettleser for å spille ArtWorld.');
+    return;
+  }
+
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.setClearColor(0xcfe6f6, 1);
+
+  scene = new THREE.Scene();
+  camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.1, 1600);
+
+  world = createWorld(scene);
+
+  controls = new FirstPersonControls(camera, dom.canvas, {
+    heightAt: world.heightAt,
+    waterLevel: world.waterLevel,
+    walkLimit: world.walkLimit,
+    getColliders: () => {
+      const list = world.obstacles.slice();
+      if (state.field) list.push(...state.field.getColliders());
+      return list;
+    },
+    onLockLost: () => {
+      if (state.phase === 'playing') openMenu();
+    },
+    joystick: dom.joystick,
+    joystickKnob: dom.joystickKnob,
+  });
+
+  controls.reset(world.spawn);
+  document.body.classList.toggle('touch', controls.touchMode);
+
+  bindUi();
+  updateHud();
+
+  lastTime = performance.now();
+  requestAnimationFrame(tick);
+
+  try {
+    state.manifest = await loadCharacters();
+    if (state.manifest.length === 0) throw new Error('Karakterbiblioteket er tomt');
+    state.phase = 'start';
+    dom.btnStart.disabled = false;
+    dom.startStatus.textContent = `${state.manifest.length} tegninger i biblioteket · ${CHARACTER_PICK_COUNT} velges tilfeldig hver runde`;
+  } catch (error) {
+    showFatal(`Kunne ikke laste karakterene (${error.message}). Sjekk at ./src/characters.json finnes.`);
+  }
+}
+
+function bindUi() {
+  dom.btnStart.addEventListener('click', () => startGame());
+  dom.btnResume.addEventListener('click', () => closeMenu());
+  dom.btnRestart.addEventListener('click', () => {
+    closeMenu();
+    startGame();
+  });
+  dom.btnHelp.addEventListener('click', () => {
+    const visible = dom.helpBox.classList.toggle('hidden');
+    dom.btnHelp.setAttribute('aria-expanded', String(!visible));
+  });
+
+  dom.btnMenu.addEventListener('click', () => openMenu());
+
+  dom.btnCompleteContinue.addEventListener('click', () => {
+    dom.complete.classList.add('hidden');
+    resumePlay();
+  });
+  dom.btnCompleteRestart.addEventListener('click', () => {
+    dom.complete.classList.add('hidden');
+    startGame();
+  });
+
+  // Klikk på selve verden kan gjenoppta musekontrollen.
+  dom.canvas.addEventListener('pointerdown', () => {
+    if (state.phase === 'playing' && !controls.pointerLocked) controls.requestPointerLock();
+  });
+
+  window.addEventListener('keydown', (event) => {
+    if (event.code !== 'Escape') return;
+    if (state.phase === 'playing') {
+      event.preventDefault();
+      openMenu();
+    } else if (state.phase === 'paused' && performance.now() - state.menuOpenedAt > 350) {
+      closeMenu();
+    }
+  });
+
+  window.addEventListener('resize', () => {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+  });
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden && state.phase === 'playing') openMenu();
+  });
+}
+
+/* ------------------------------------------------------------------ */
+/* Spillflyt                                                           */
+/* ------------------------------------------------------------------ */
+
+async function startGame() {
+  if (state.starting || state.manifest.length === 0) return;
+
+  state.starting = true;
+  const token = (state.token += 1);
+
+  hideOverlays();
+  dom.loading.classList.remove('hidden');
+  dom.btnStart.disabled = true;
+  dom.drawingWindow.classList.add('hidden');
+  dom.hud.classList.add('hidden');
+  dom.hint.classList.add('hidden');
+  dom.joystick.classList.add('hidden');
+  dom.btnMenu.classList.add('hidden');
+
+  state.phase = 'loading';
+  controls.setEnabled(false);
+  controls.requestPointerLock();
+
+  try {
+    const seed = (Math.random() * 0xffffffff) >>> 0;
+    const field = await createCharacterField(scene, world, state.manifest, seed);
+    if (token !== state.token) {
+      field.dispose();
+      return;
+    }
+
+    state.field?.dispose();
+    state.field = field;
+    state.shownEntityId = null;
+    state.celebrated = false;
+
+    controls.reset(world.spawn);
+    controls.setEnabled(true);
+
+    state.phase = 'playing';
+    dom.loading.classList.add('hidden');
+    dom.hud.classList.remove('hidden');
+    dom.hint.classList.remove('hidden');
+    syncTouchControls();
+    updateHud();
+  } catch (error) {
+    state.phase = 'start';
+    dom.loading.classList.add('hidden');
+    dom.startScreen.classList.remove('hidden');
+    dom.startStatus.textContent = `Noe gikk galt under lasting av karakterene: ${error.message}`;
+    dom.btnStart.disabled = false;
+    if (document.pointerLockElement) document.exitPointerLock();
+  } finally {
+    state.starting = false;
+  }
+}
+
+function openMenu() {
+  if (state.phase !== 'playing') return;
+  state.phase = 'paused';
+  state.menuOpenedAt = performance.now();
+  controls.setEnabled(false);
+  dom.menu.classList.remove('hidden');
+  dom.hint.classList.add('hidden');
+  dom.joystick.classList.add('hidden');
+  dom.btnMenu.classList.add('hidden');
+  if (document.pointerLockElement) document.exitPointerLock();
+}
+
+function closeMenu() {
+  if (state.phase !== 'paused') return;
+  dom.menu.classList.add('hidden');
+  resumePlay();
+}
+
+function resumePlay() {
+  state.phase = 'playing';
+  controls.setEnabled(true);
+  dom.hint.classList.remove('hidden');
+  syncTouchControls();
+  if (!controls.touchMode) controls.requestPointerLock();
+}
+
+function completeGame() {
+  if (state.celebrated) return;
+  state.celebrated = true;
+  state.phase = 'complete';
+  controls.setEnabled(false);
+  dom.hint.classList.add('hidden');
+  dom.joystick.classList.add('hidden');
+  dom.btnMenu.classList.add('hidden');
+  dom.drawingWindow.classList.add('hidden');
+  dom.complete.classList.remove('hidden');
+  if (document.pointerLockElement) document.exitPointerLock();
+}
+
+function hideOverlays() {
+  dom.startScreen.classList.add('hidden');
+  dom.menu.classList.add('hidden');
+  dom.complete.classList.add('hidden');
+  dom.helpBox.classList.add('hidden');
+  dom.btnHelp.setAttribute('aria-expanded', 'false');
+}
+
+function syncTouchControls() {
+  dom.joystick.classList.toggle('hidden', !controls.touchMode);
+  dom.btnMenu.classList.toggle('hidden', !controls.touchMode);
+}
+
+/* ------------------------------------------------------------------ */
+/* HUD og nærhetsvindu                                                 */
+/* ------------------------------------------------------------------ */
+
+function updateHud() {
+  const total = state.field ? state.field.total : CHARACTER_PICK_COUNT;
+  const found = state.field ? state.field.foundCount : 0;
+
+  dom.hudFound.textContent = String(found);
+  dom.hudTotal.textContent = String(total);
+  dom.hudRemaining.textContent = found >= total ? 'Alle er funnet!' : `${total - found} igjen å finne`;
+  dom.hudBarFill.style.width = `${total > 0 ? (found / total) * 100 : 0}%`;
+}
+
+function updateProximity() {
+  const near = state.field.nearest(controls.position);
+
+  if (near) {
+    const entity = near.entity;
+    if (state.shownEntityId !== entity.id) {
+      state.shownEntityId = entity.id;
+      dom.drawingTitle.textContent = entity.entry.name;
+      dom.drawingDesc.textContent = entity.entry.description || '';
+      dom.drawingImage.alt = entity.entry.name;
+      dom.drawingImage.onerror = () => {
+        dom.drawingImage.onerror = null;
+        dom.drawingImage.src = entity.entry.file;
+      };
+      dom.drawingImage.src = optimizedImagePath(entity.entry.file);
+    }
+    dom.drawingWindow.classList.remove('hidden');
+  } else {
+    dom.drawingWindow.classList.add('hidden');
+  }
+
+  const newlyFound = state.field.checkDiscoveries(controls.position);
+  if (newlyFound > 0) {
+    updateHud();
+  }
+  if (state.field.foundCount >= state.field.total) {
+    completeGame();
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Løkke                                                               */
+/* ------------------------------------------------------------------ */
+
+function tick(now) {
+  requestAnimationFrame(tick);
+
+  const dt = Math.min(0.05, Math.max(0, (now - lastTime) / 1000));
+  lastTime = now;
+  elapsed += dt;
+
+  if (state.phase === 'playing') {
+    controls.update(dt);
+  }
+
+  world.update(elapsed, dt, camera);
+  if (state.field) state.field.update(dt, elapsed, camera);
+
+  if (state.phase === 'playing' && state.field) {
+    updateProximity();
+  }
+
+  renderer.render(scene, camera);
+}
+
+function showFatal(message) {
+  state.phase = 'start';
+  dom.loading.classList.add('hidden');
+  dom.startScreen.classList.remove('hidden');
+  dom.btnStart.disabled = true;
+  dom.startStatus.textContent = message;
+}
