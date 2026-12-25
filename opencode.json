@@ -1,0 +1,44 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "permissions": [
+    { "action": "external_directory", "resource": "*", "effect": "ask" },
+    { "action": "read", "resource": "*.env", "effect": "deny" },
+    { "action": "edit", "resource": "*", "effect": "ask" },
+    { "action": "shell", "resource": "*", "effect": "ask" },
+    { "action": "shell", "resource": "git status *", "effect": "allow" },
+    { "action": "shell", "resource": "git diff *", "effect": "allow" }
+  ],
+  "policies": [
+    { "action": "tool.use", "resource": "shell:sudo *", "effect": "deny" },
+    { "action": "tool.use", "resource": "shell:rm -rf *", "effect": "deny" },
+    { "action": "tool.use", "resource": "shell:git push *", "effect": "deny" }
+  ],
+  "agents": {
+    "curator": {
+      "model": "ollama/kimi-k3.1-pro:cloud",
+      "description": "Tolker barnetegninger og foreslår karaktermetadata uten å endre kode.",
+      "permissions": [
+        { "action": "edit", "resource": "src/*.js", "effect": "deny" },
+        { "action": "edit", "resource": "index.html", "effect": "deny" },
+        { "action": "edit", "resource": "SPEC.md", "effect": "ask" },
+        { "action": "edit", "resource": "src/characters.json", "effect": "ask" }
+      ]
+    },
+    "builder": {
+      "model": "ollama/deepseek-v4.1-flash:cloud",
+      "description": "Bygger 3D-verden, karakterer og nærhetsvindu etter SPEC.md.",
+      "permissions": [
+        { "action": "edit", "resource": "assets/raw/*", "effect": "deny" },
+        { "action": "edit", "resource": "*", "effect": "ask" }
+      ]
+    },
+    "qa": {
+      "model": "ollama/glm-5.3-flash:cloud",
+      "description": "Gjennomgår diff, relative stier for GitHub Pages og feilrisiko.",
+      "permissions": [
+        { "action": "edit", "resource": "*", "effect": "deny" },
+        { "action": "shell", "resource": "git *", "effect": "allow" }
+      ]
+    }
+  }
+}
