@@ -237,7 +237,7 @@
     "name": "Fuglene i treet",
     "behavior": "static",
     "description": "Fire rundede fugler med mørke vinger og gule nebb sitter sammen på greiner i et grønt, akvarellaktig tre.",
-    "crop": { "x": 0.37, "y": 0.285, "width": 0.605, "height": 0.35 }
+    "crop": { "x": 0.37, "y": 0.285, "width": 0.59, "height": 0.35 }
   },
   {
     "id": "green-parrot",
