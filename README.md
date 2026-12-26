@@ -19,8 +19,9 @@ tegnet av ung kunstner. Gå rundt i en prosedyregenerert skog med bekk, sol og
 
 ## Teknologi
 
-- Ren **HTML/CSS + moderne JavaScript (ES-moduler)** og **Three.js** via CDN –
-  ingen byggsteg eller rammeverk.
+- Ren **HTML/CSS + moderne JavaScript (ES-moduler)** og **Three.js** v0.160.0
+  (medbragt i repoet, se `src/vendor/`) – ingen byggsteg eller rammeverk, og
+  ingen avhengighet av eksterne CDN-er ved kjøring.
 - Verdenen genereres deterministisk (høydekart, elv, trær, skyer); karakterene
   er billboard-kort med utklipp fra originaltegningene.
 - Alle ressursestier er relative, slik at siden fungerer under et subpath på
