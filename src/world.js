@@ -13,6 +13,10 @@ const RIVER_WIDTH = 8.5;
 const RIVER_BED = WATER_LEVEL - 2.2;
 const TERRAIN_SEGMENTS = 180;
 
+// All trees are currently pines. The kind is stored on every tree object so
+// future tree types can be told apart (and styled separately) later.
+const TREE_KIND_PINE = 'pine';
+
 /* ------------------------------------------------------------------ */
 /* Hjelpere                                                            */
 /* ------------------------------------------------------------------ */
@@ -476,6 +480,8 @@ function buildTrees(parent, spawn, obstacles) {
 
     const scale = 0.85 + random() * 0.8;
     const tree = new THREE.Group();
+    tree.name = `tree-${TREE_KIND_PINE}-${placed.length}`;
+    tree.userData.kind = TREE_KIND_PINE;
     tree.position.set(x, height, z);
     tree.rotation.y = random() * Math.PI * 2;
     tree.scale.setScalar(scale);
