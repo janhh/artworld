@@ -269,7 +269,7 @@
     "name": "Fjellfestningen",
     "behavior": "static",
     "description": "Stor festning med høyt tårn på en bratt fjelltopp, med blått vann og grønne trær i forgrunnen.",
-    "crop": { "x": 0.225, "y": 0.0, "width": 0.55, "height": 0.56 }
+    "crop": { "x": 0.37, "y": 0.045, "width": 0.345, "height": 0.2 }
   },
   {
     "id": "colorful-giraffe",
