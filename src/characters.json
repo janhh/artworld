@@ -13,7 +13,7 @@
     "name": "Regnbue-enhjørningen",
     "behavior": "roaming",
     "description": "Liten ponniliknende enhjørning med stort hode, store glitrende øyne, regnbuehorn, sløyfe og regnbuehale.",
-    "crop": { "x": 0.14, "y": 0.22, "width": 0.69, "height": 0.705 }
+    "crop": { "x": 0.155, "y": 0.22, "width": 0.645, "height": 0.705 }
   },
   {
     "id": "heart-balloon",
