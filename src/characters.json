@@ -285,7 +285,7 @@
     "name": "Pusekatten på plenen",
     "behavior": "roaming",
     "description": "Liten, stripete pusekatt som sitter på grønn plen under sol og skyer.",
-    "crop": { "x": 0.375, "y": 0.62, "width": 0.215, "height": 0.315 }
+    "crop": { "x": 0.375, "y": 0.605, "width": 0.215, "height": 0.33 }
   },
   {
     "id": "pomni",
