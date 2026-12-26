@@ -1,1 +1,4 @@
 _site/
+# Raw camera originals (HEIC) stay on disk but out of the repo; the
+# runtime/wf only ships the PNG/JPG versions under assets/drawings/.
+assets/raw/
