@@ -4,6 +4,7 @@
     "file": "./assets/drawings/IMG_1067.png",
     "name": "Regnbuekatten",
     "behavior": "roaming",
+    "habitat": "land",
     "description": "Hvit katt med store øyne, røde ører og regnbuestriper i pelsen, med en regnbue som buer bak den.",
     "crop": { "x": 0.0, "y": 0.01, "width": 1.0, "height": 0.99 }
   },
@@ -12,6 +13,7 @@
     "file": "./assets/drawings/IMG_1180.png",
     "name": "Regnbue-enhjørningen",
     "behavior": "roaming",
+    "habitat": "land",
     "description": "Liten ponniliknende enhjørning med stort hode, store glitrende øyne, regnbuehorn, sløyfe og regnbuehale.",
     "crop": { "x": 0.155, "y": 0.22, "width": 0.645, "height": 0.705 }
   },
@@ -20,6 +22,7 @@
     "file": "./assets/drawings/IMG_1180.png",
     "name": "Hjerteballongen",
     "behavior": "static",
+    "habitat": "land",
     "description": "Rød, hjerteformet heliumballong med en lang, bølget snor som kan sveve rolig på samme sted.",
     "crop": { "x": 0.78, "y": 0.2, "width": 0.11, "height": 0.54 }
   },
@@ -28,6 +31,7 @@
     "file": "./assets/drawings/IMG_1830.png",
     "name": "Hånden med røde negler",
     "behavior": "static",
+    "habitat": "land",
     "description": "Hånd med fem rødlakkerte negler og et rosa hjerte på hver side, egnet som et flatt bakkemotiv.",
     "crop": { "x": 0.309, "y": 0.013, "width": 0.273, "height": 0.392 }
   },
@@ -36,6 +40,7 @@
     "file": "./assets/drawings/IMG_1830.png",
     "name": "Stjernekatten",
     "behavior": "roaming",
+    "habitat": "land",
     "description": "Søt katt med store kawaii-øyne og rosa detaljer, omgitt av små stjernekors.",
     "crop": { "x": 0.16, "y": 0.52, "width": 0.32, "height": 0.445 }
   },
@@ -44,6 +49,7 @@
     "file": "./assets/drawings/IMG_1830.png",
     "name": "Hjertekaninen",
     "behavior": "roaming",
+    "habitat": "land",
     "description": "Hvit kanin med lange rosa ører, hjerteformede pupiller, stort hjerte på magen og duskete hale.",
     "crop": { "x": 0.535, "y": 0.3, "width": 0.44, "height": 0.695 }
   },
@@ -52,6 +58,7 @@
     "file": "./assets/drawings/IMG_1831.png",
     "name": "Den blunkende løven",
     "behavior": "roaming",
+    "habitat": "land",
     "description": "Oransje løve med stor brun manke, rosa kinn og et lurt blunk.",
     "crop": { "x": 0.06, "y": 0.04, "width": 0.84, "height": 0.9 }
   },
@@ -60,6 +67,7 @@
     "file": "./assets/drawings/IMG_3258.png",
     "name": "Katten i treet",
     "behavior": "static",
+    "habitat": "land",
     "description": "Katt og ugle i et høyt tre under gule stjerner, med et menneske som rekker opp fra bakken.",
     "crop": { "x": 0.01, "y": 0.035, "width": 0.915, "height": 0.91 }
   },
@@ -68,6 +76,7 @@
     "file": "./assets/drawings/IMG_3259.png",
     "name": "Den store kyllingen",
     "behavior": "roaming",
+    "habitat": "land",
     "description": "Svært stor, rund kylling med rød kam, grønn dusk, korte bein og et lite nebb.",
     "crop": { "x": 0.445, "y": 0.085, "width": 0.415, "height": 0.765 }
   },
@@ -76,6 +85,7 @@
     "file": "./assets/drawings/IMG_3259.png",
     "name": "Den lille enhjørning-katten",
     "behavior": "roaming",
+    "habitat": "land",
     "description": "Liten hvit katt med regnbuehorn ved siden av kyllingen, med et enkelt hønsehus i bakgrunnen.",
     "crop": { "x": 0.3, "y": 0.59, "width": 0.16, "height": 0.22 }
   },
@@ -84,6 +94,7 @@
     "file": "./assets/drawings/IMG_3260.png",
     "name": "Sommerfugl-enhjørningen",
     "behavior": "roaming",
+    "habitat": "land",
     "description": "Rund, putemyk enhjørning med sommerfuglvinger, regnbuehorn og tre gule stjerner rundt seg.",
     "crop": { "x": 0.0, "y": 0.06, "width": 0.57, "height": 0.77 }
   },
@@ -92,6 +103,7 @@
     "file": "./assets/drawings/IMG_3260.png",
     "name": "Røyskatten i snekkerbukse",
     "behavior": "roaming",
+    "habitat": "land",
     "description": "Rund røyskatt med rosa sløyfe og kinn, snekkerbukse med hjertelommer og en lang hale.",
     "crop": { "x": 0.6, "y": 0.2, "width": 0.4, "height": 0.6 }
   },
@@ -100,6 +112,7 @@
     "file": "./assets/drawings/IMG_3261.png",
     "name": "Iskatten",
     "behavior": "static",
+    "habitat": "land",
     "description": "Glad svart-hvit katt som slikker en blå is, med stjerner og hjerter over seg.",
     "crop": { "x": 0.11, "y": 0.13, "width": 0.7, "height": 0.87 }
   },
@@ -108,6 +121,7 @@
     "file": "./assets/drawings/IMG_3262.png",
     "name": "Kattehavfruen",
     "behavior": "roaming",
+    "habitat": "water",
     "description": "Fornøyd kattehavfrue med kattehode, liten overkropp og en lang fiskehale.",
     "crop": { "x": 0.385, "y": 0.04, "width": 0.19, "height": 0.185 }
   },
@@ -116,6 +130,7 @@
     "file": "./assets/drawings/IMG_3263.png",
     "name": "Ballettdanseren",
     "behavior": "roaming",
+    "habitat": "land",
     "description": "Ballettdanser med lukkede øyne, armene i bue over hodet, vid kjole og snørede ballettsko.",
     "crop": { "x": 0.145, "y": 0.035, "width": 0.705, "height": 0.93 }
   },
@@ -124,6 +139,7 @@
     "file": "./assets/drawings/IMG_3265.png",
     "name": "Blomstervanneren",
     "behavior": "static",
+    "habitat": "land",
     "description": "Glad person i grønn genser som vanner en høy rød blomst mens solen skinner.",
     "crop": { "x": 0.17, "y": 0.24, "width": 0.6, "height": 0.54 }
   },
@@ -132,6 +148,7 @@
     "file": "./assets/drawings/IMG_3266.png",
     "name": "Den firbeinte hanen",
     "behavior": "roaming",
+    "habitat": "land",
     "description": "Galende hane med rød kam, åpent nebb, sprikende halefjær og fire bein.",
     "crop": { "x": 0.105, "y": 0.125, "width": 0.65, "height": 0.705 }
   },
@@ -140,6 +157,7 @@
     "file": "./assets/drawings/IMG_3267.png",
     "name": "Marsvin-enhjørningen",
     "behavior": "roaming",
+    "habitat": "land",
     "description": "Rundt marsvin med store glitrende øyne, enhjørninghorn, rød sløyfe og røde sommerfuglvinger.",
     "crop": { "x": 0.12, "y": 0.06, "width": 0.7, "height": 0.48 }
   },
@@ -148,6 +166,7 @@
     "file": "./assets/drawings/IMG_3268.png",
     "name": "Kaninmoren",
     "behavior": "static",
+    "habitat": "land",
     "description": "Stor hvit kaninmor med lange ører og alvorlige, glitrende øyne, omgitt av regnbue og sommerlys.",
     "crop": { "x": 0.115, "y": 0.15, "width": 0.565, "height": 0.73 }
   },
@@ -156,6 +175,7 @@
     "file": "./assets/drawings/IMG_3268.png",
     "name": "Kaninbarna",
     "behavior": "roaming",
+    "habitat": "land",
     "description": "Tre små hvite kaninbarn: ett blunker med stor fortann, ett spiser gulrot og ett myser fornøyd.",
     "crop": { "x": 0.62, "y": 0.005, "width": 0.27, "height": 0.835 }
   },
@@ -164,6 +184,7 @@
     "file": "./assets/drawings/IMG_3269.png",
     "name": "Banban",
     "behavior": "static",
+    "habitat": "land",
     "description": "Rosa Banban med runde øyne, bredt smil og to høye, regnbuestripete horn, som et flatt bakkemotiv.",
     "crop": { "x": 0.07, "y": 0.06, "width": 0.72, "height": 0.78 }
   },
@@ -172,6 +193,7 @@
     "file": "./assets/drawings/IMG_3270.png",
     "name": "Kaninens hjem",
     "behavior": "static",
+    "habitat": "land",
     "description": "Søt, sittende kanin med store øyne, gulrot på snor og rund gul seng i et varmt hjem.",
     "crop": { "x": 0.03, "y": 0.04, "width": 0.93, "height": 0.61 }
   },
@@ -180,6 +202,7 @@
     "file": "./assets/drawings/IMG_3271.png",
     "name": "Hamster-enhjørningen",
     "behavior": "roaming",
+    "habitat": "land",
     "description": "Rund hamster med kjempestore øyne, rosa kinn, enhjørninghorn, sløyfe, vinger og hjerte på magen.",
     "crop": { "x": 0.0, "y": 0.04, "width": 0.95, "height": 0.92 }
   },
@@ -188,6 +211,7 @@
     "file": "./assets/drawings/IMG_3272.png",
     "name": "Skogsdinosauren",
     "behavior": "roaming",
+    "habitat": "land",
     "description": "Liten, vennlig dinosaur med rundt hode, store øyne, hale og små føtter mellom høye skogstrær.",
     "crop": { "x": 0.175, "y": 0.28, "width": 0.355, "height": 0.385 }
   },
@@ -196,6 +220,7 @@
     "file": "./assets/drawings/IMG_3273.png",
     "name": "Den glade apen",
     "behavior": "static",
+    "habitat": "land",
     "description": "Glad ape med stort rundt hode, runde ører, utstrakte hender og krøllet hale; kun overkroppen er tegnet.",
     "crop": { "x": 0.035, "y": 0.025, "width": 0.875, "height": 0.86 }
   },
@@ -204,6 +229,7 @@
     "file": "./assets/drawings/IMG_3274.png",
     "name": "Pumpkinkatten",
     "behavior": "roaming",
+    "habitat": "land",
     "description": "Oransje, rund gresskarkatt med store glitrende øyne, katteører, grønn stilk og krøllet hale.",
     "crop": { "x": 0.3, "y": 0.12, "width": 0.65, "height": 0.64 }
   },
@@ -212,6 +238,7 @@
     "file": "./assets/drawings/IMG_4676.png",
     "name": "Seleparet",
     "behavior": "roaming",
+    "habitat": "water",
     "description": "Mørk og lys sel som svømmer i motsatte retninger som yin og yang, omgitt av bobler, fisk og sjøgress.",
     "crop": { "x": 0.185, "y": 0.23, "width": 0.55, "height": 0.52 }
   },
@@ -220,6 +247,7 @@
     "file": "./assets/drawings/IMG_4716.png",
     "name": "Papir-konsollet med racerbil",
     "behavior": "static",
+    "habitat": "land",
     "description": "Håndlaget spillkonsoll med knapper og en skjerm der en rosa racerbil kjører mot mållinjen.",
     "crop": { "x": 0.015, "y": 0.11, "width": 0.93, "height": 0.7 }
   },
@@ -228,6 +256,7 @@
     "file": "./assets/drawings/IMG_4775.png",
     "name": "Musen med svevende skatter",
     "behavior": "roaming",
+    "habitat": "land",
     "description": "Søt mus med store glitrende øyne, omringet av ost, sjokolade, marihøne, jordbær og andre svevende småting.",
     "crop": { "x": 0.1, "y": 0.215, "width": 0.63, "height": 0.51 }
   },
@@ -236,6 +265,7 @@
     "file": "./assets/drawings/IMG_5883.png",
     "name": "Fuglene i treet",
     "behavior": "static",
+    "habitat": "land",
     "description": "Fire rundede fugler med mørke vinger og gule nebb sitter sammen på greiner i et grønt, akvarellaktig tre.",
     "crop": { "x": 0.37, "y": 0.285, "width": 0.59, "height": 0.35 }
   },
@@ -244,6 +274,7 @@
     "file": "./assets/drawings/IMG_5943.png",
     "name": "Den grønne papegøyen",
     "behavior": "static",
+    "habitat": "land",
     "description": "Grønn papegøye med gul hale som sitter på en gren over et landskap med hus, vann, fjell og trær.",
     "crop": { "x": 0.26, "y": 0.29, "width": 0.29, "height": 0.515 }
   },
@@ -252,6 +283,7 @@
     "file": "./assets/drawings/IMG_5944.png",
     "name": "Den lodne bien",
     "behavior": "roaming",
+    "habitat": "land",
     "description": "Lodden gul og svart bie med store gråblå vinger, antenner og en tydelig skygge under seg.",
     "crop": { "x": 0.165, "y": 0.215, "width": 0.53, "height": 0.725 }
   },
@@ -260,6 +292,7 @@
     "file": "./assets/drawings/IMG_5976.png",
     "name": "Halloween-jenta",
     "behavior": "roaming",
+    "habitat": "land",
     "description": "Animeinspirert goth-jente med blå øyne, huggtenner, katteører, kattehale og gresskarformet halloweenbøtte.",
     "crop": { "x": 0.15, "y": 0.33, "width": 0.63, "height": 0.65 }
   },
@@ -268,6 +301,7 @@
     "file": "./assets/drawings/IMG_5978.png",
     "name": "Fjellfestningen",
     "behavior": "static",
+    "habitat": "land",
     "description": "Stor festning med høyt tårn på en bratt fjelltopp, med blått vann og grønne trær i forgrunnen.",
     "crop": { "x": 0.37, "y": 0.045, "width": 0.345, "height": 0.2 }
   },
@@ -276,6 +310,7 @@
     "file": "./assets/drawings/IMG_5978.png",
     "name": "Den fargerike giraffen",
     "behavior": "static",
+    "habitat": "land",
     "description": "Giraffhode med store øyne, lange ører, to horn og fargerike flekker i varme farger.",
     "crop": { "x": 0.074, "y": 0.546, "width": 0.269, "height": 0.331 }
   },
@@ -284,6 +319,7 @@
     "file": "./assets/drawings/IMG_5978.png",
     "name": "Pusekatten på plenen",
     "behavior": "roaming",
+    "habitat": "land",
     "description": "Liten, stripete pusekatt som sitter på grønn plen under sol og skyer.",
     "crop": { "x": 0.375, "y": 0.605, "width": 0.215, "height": 0.33 }
   },
@@ -292,6 +328,7 @@
     "file": "./assets/drawings/IMG_5978.png",
     "name": "Pomni",
     "behavior": "roaming",
+    "habitat": "land",
     "description": "Pomni med store øyne og rød-blå narrelue med gule dusker, i en delt rød og blå drakt.",
     "crop": { "x": 0.665, "y": 0.645, "width": 0.215, "height": 0.24 }
   }
