@@ -49,7 +49,7 @@
   <div id="start-screen" class="overlay">
     <div class="panel">
       <p class="eyebrow">Barnetegninger i 3D</p>
-      <h1>ArtWorld</h1>
+      <h1>ArtWorld <span id="app-version" class="app-version"></span></h1>
       <p class="lead">Ti tegninger har fått liv i en liten skog med bekk, sol og åser. Gå rundt og finn dem alle.</p>
       <p class="small desktop-only">Bruk <b>WASD</b> eller piltastene for å gå, musa for å se deg rundt, og <b>ESC</b> for meny. Når du kommer nær en tegning åpnes den i et vindu.</p>
       <p class="small touch-only">Bruk spaken nederst til venstre for å gå, og dra med fingeren på resten av skjermen for å se deg rundt.</p>
@@ -66,7 +66,24 @@
       <div class="btn-stack">
         <button id="btn-resume" class="btn primary">Fortsett</button>
         <button id="btn-restart" class="btn">Start på nytt</button>
-        <button id="btn-help" class="btn ghost" aria-expanded="false">Hjelp</button>
+        <button id="btn-settings" class="btn ghost" aria-expanded="false" aria-controls="settings-box">Innstillinger</button>
+        <div id="settings-box" class="settings-box hidden">
+          <label class="setting">
+            <span class="setting-text">
+              <span class="setting-name">Alltid løp</span>
+              <span class="setting-desc">Øker minimumshastigheten din slik at du alltid løper.</span>
+            </span>
+            <input id="setting-always-run" class="switch" type="checkbox" />
+          </label>
+          <label class="setting">
+            <span class="setting-text">
+              <span class="setting-name">Inverter mus</span>
+              <span class="setting-desc">Snur vertikal retning når du ser rundt med musen.</span>
+            </span>
+            <input id="setting-invert-mouse" class="switch" type="checkbox" />
+          </label>
+        </div>
+        <button id="btn-help" class="btn ghost" aria-expanded="false" aria-controls="help-box">Hjelp</button>
       </div>
       <div id="help-box" class="help-box hidden">
         <ul>

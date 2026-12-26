@@ -1,6 +1,8 @@
 // main.js – oppstart, spilltilstand, HUD, nærhetsvindu og meny.
 
 import * as THREE from 'three';
+import { APP_VERSION } from './config.js';
+import { loadSettings, saveSettings } from './settings.js';
 import { createWorld } from './world.js';
 import { FirstPersonControls } from './controls.js';
 import {
@@ -12,6 +14,7 @@ import {
 
 const dom = {
   canvas: document.getElementById('scene'),
+  appVersion: document.getElementById('app-version'),
   hud: document.getElementById('hud'),
   hudFound: document.getElementById('hud-found'),
   hudTotal: document.getElementById('hud-total'),
@@ -32,12 +35,22 @@ const dom = {
   menu: document.getElementById('menu'),
   btnResume: document.getElementById('btn-resume'),
   btnRestart: document.getElementById('btn-restart'),
+  btnSettings: document.getElementById('btn-settings'),
+  settingsBox: document.getElementById('settings-box'),
+  settingAlwaysRun: document.getElementById('setting-always-run'),
+  settingInvertMouse: document.getElementById('setting-invert-mouse'),
   btnHelp: document.getElementById('btn-help'),
   helpBox: document.getElementById('help-box'),
   complete: document.getElementById('complete'),
   btnCompleteContinue: document.getElementById('btn-complete-continue'),
   btnCompleteRestart: document.getElementById('btn-complete-restart'),
 };
+
+// Version comes from the single source of truth and is injected into the UI.
+dom.appVersion.textContent = APP_VERSION;
+
+// Settings are scoped to APP_VERSION; stale keys from older versions are removed.
+const settings = loadSettings();
 
 const state = {
   phase: 'boot', // boot | start | loading | playing | paused | complete
@@ -98,6 +111,8 @@ async function start() {
     joystickKnob: dom.joystickKnob,
   });
 
+  controls.setAlwaysRun(settings.alwaysRun);
+  controls.setInvertMouse(settings.invertMouse);
   controls.reset(world.spawn);
   document.body.classList.toggle('touch', controls.touchMode);
 
@@ -128,6 +143,27 @@ function bindUi() {
   dom.btnHelp.addEventListener('click', () => {
     const visible = dom.helpBox.classList.toggle('hidden');
     dom.btnHelp.setAttribute('aria-expanded', String(!visible));
+  });
+
+  // Settings panel sits between the "Innstillinger" and "Hjelp" buttons.
+  dom.settingAlwaysRun.checked = settings.alwaysRun;
+  dom.settingInvertMouse.checked = settings.invertMouse;
+
+  dom.btnSettings.addEventListener('click', () => {
+    const visible = dom.settingsBox.classList.toggle('hidden');
+    dom.btnSettings.setAttribute('aria-expanded', String(!visible));
+  });
+
+  dom.settingAlwaysRun.addEventListener('change', () => {
+    settings.alwaysRun = dom.settingAlwaysRun.checked;
+    controls.setAlwaysRun(settings.alwaysRun);
+    saveSettings(settings);
+  });
+
+  dom.settingInvertMouse.addEventListener('change', () => {
+    settings.invertMouse = dom.settingInvertMouse.checked;
+    controls.setInvertMouse(settings.invertMouse);
+    saveSettings(settings);
   });
 
   dom.btnMenu.addEventListener('click', () => openMenu());
@@ -270,6 +306,8 @@ function hideOverlays() {
   dom.complete.classList.add('hidden');
   dom.helpBox.classList.add('hidden');
   dom.btnHelp.setAttribute('aria-expanded', 'false');
+  dom.settingsBox.classList.add('hidden');
+  dom.btnSettings.setAttribute('aria-expanded', 'false');
 }
 
 function syncTouchControls() {

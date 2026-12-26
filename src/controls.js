@@ -34,6 +34,10 @@ export class FirstPersonControls {
     this.pointerLocked = false;
     this.touchMode = window.matchMedia('(pointer: coarse)').matches;
 
+    // User settings (see src/settings.js), applied at runtime from the menu.
+    this.alwaysRun = false;
+    this.invertMouse = false;
+
     this.position = new THREE.Vector3();
     this.velocity = new THREE.Vector3();
     this.yaw = 0;
@@ -85,7 +89,7 @@ export class FirstPersonControls {
     // around. Without pointer lock, the drag fallback in _onPointerMove is used.
     document.addEventListener('mousemove', (event) => {
       if (!this.enabled || !this.pointerLocked) return;
-      this._look(event.movementX || 0, event.movementY || 0, MOUSE_SENSITIVITY);
+      this._applyMouseLook(event.movementX || 0, event.movementY || 0);
     });
 
     this.dom.addEventListener('pointerdown', (event) => this._onPointerDown(event));
@@ -153,13 +157,18 @@ export class FirstPersonControls {
       const dy = event.clientY - this.lastPointerY;
       this.lastPointerX = event.clientX;
       this.lastPointerY = event.clientY;
-      this._look(dx, dy, MOUSE_SENSITIVITY);
+      this._applyMouseLook(dx, dy);
     }
   }
 
   _onPointerUp(event) {
     if (event.pointerId === this.lookPointerId) this.lookPointerId = null;
     if (event.pointerType === 'mouse') this.dragLook = false;
+  }
+
+  /** Mouse look honours the invert-mouse setting; touch look stays unchanged. */
+  _applyMouseLook(dx, dy) {
+    this._look(dx, this.invertMouse ? -dy : dy, MOUSE_SENSITIVITY);
   }
 
   _look(dx, dy, sensitivity) {
@@ -245,6 +254,14 @@ export class FirstPersonControls {
     if (!enabled) this._clearInput();
   }
 
+  setAlwaysRun(enabled) {
+    this.alwaysRun = enabled === true;
+  }
+
+  setInvertMouse(enabled) {
+    this.invertMouse = enabled === true;
+  }
+
   requestPointerLock() {
     if (this.touchMode || !this.dom.requestPointerLock) return;
     if (this.pointerLocked) return;
@@ -289,8 +306,8 @@ export class FirstPersonControls {
       strafe /= inputLength;
     }
 
-    const sprinting = this.keys.has('ShiftLeft') || this.keys.has('ShiftRight');
-    let speed = sprinting ? SPRINT_SPEED : MOVE_SPEED;
+    const wantsToRun = this.keys.has('ShiftLeft') || this.keys.has('ShiftRight') || this.alwaysRun;
+    let speed = wantsToRun ? SPRINT_SPEED : MOVE_SPEED;
 
     const here = this.position;
     const inWater = here.y < (this.options.waterLevel ?? -Infinity);
