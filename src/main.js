@@ -8,6 +8,7 @@ import { createWorld } from './world.js';
 import { FirstPersonControls } from './controls.js';
 import {
   CHARACTER_PICK_COUNT,
+  HIDE_RADIUS,
   createCharacterField,
   loadCharacters,
   optimizedImagePath,
@@ -65,6 +66,8 @@ const state = {
   field: null,
   shownEntityId: null,
   celebrated: false,
+  pendingCompletion: false,
+  pendingCompletionEntity: null,
   starting: false,
   token: 0,
   menuOpenedAt: 0,
@@ -230,6 +233,10 @@ async function startGame({ advanceSeason = false } = {}) {
   state.starting = true;
   const token = (state.token += 1);
 
+  // A new round must never inherit a deferred completion dialog.
+  state.pendingCompletion = false;
+  state.pendingCompletionEntity = null;
+
   if (advanceSeason) {
     currentSeasonId = nextSeason(currentSeasonId);
     saveSeason(currentSeasonId);
@@ -319,6 +326,8 @@ function resumePlay() {
 function completeGame() {
   if (state.celebrated) return;
   state.celebrated = true;
+  state.pendingCompletion = false;
+  state.pendingCompletionEntity = null;
   state.phase = 'complete';
   controls.setEnabled(false);
   dom.hint.classList.add('hidden');
@@ -414,9 +423,30 @@ function updateProximity() {
   if (newlyFound > 0) {
     updateHud();
   }
-  if (state.field.foundCount >= state.field.total) {
+
+  // Defer the completion dialog so the player gets to see the last drawing and
+  // its found indicator. Celebrate once the last character has been left.
+  if (state.field.foundCount >= state.field.total && !state.celebrated && !state.pendingCompletion) {
+    state.pendingCompletion = true;
+    state.pendingCompletionEntity = near ? near.entity : null;
+  }
+
+  if (state.pendingCompletion && hasLeftCompletingCharacter(near)) {
     completeGame();
   }
+}
+
+/** True once the window is closed or the completing character is out of reach. */
+function hasLeftCompletingCharacter(near) {
+  if (!near) return true;
+  const entity = state.pendingCompletionEntity;
+  if (!entity) return true;
+
+  const distance = Math.hypot(
+    entity.group.position.x - controls.position.x,
+    entity.group.position.z - controls.position.z,
+  );
+  return distance > HIDE_RADIUS;
 }
 
 /* ------------------------------------------------------------------ */
