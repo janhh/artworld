@@ -293,6 +293,6 @@
     "name": "Pomni",
     "behavior": "roaming",
     "description": "Pomni med store øyne og rød-blå narrelue med gule dusker, i en delt rød og blå drakt.",
-    "crop": { "x": 0.635, "y": 0.645, "width": 0.245, "height": 0.24 }
+    "crop": { "x": 0.665, "y": 0.645, "width": 0.215, "height": 0.24 }
   }
 ]
