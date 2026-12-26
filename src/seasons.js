@@ -66,7 +66,8 @@ export const SEASONS = {
     },
     trees: {
       trunk: 0x5b3f27,
-      leaves: [0xd9822b, 0xc14a2b, 0xe3b13a],
+      // Conifers keep their summer needles in autumn; only the landscape turns.
+      leaves: [0x3f7d3a, 0x4a8c3f, 0x347033],
     },
     clouds: { color: 0xffedcf },
   },
