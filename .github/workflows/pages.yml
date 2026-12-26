@@ -24,13 +24,29 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
-      # Bare filene nettstedet behøver.
+      # Bare filene nettstedet behøver: appen laster kun de lette web-kopiene
+      # under assets/drawings/web/, aldri de store PNG-originalene.
       - name: Prepare static site
         run: |
-          mkdir -p _site/assets
+          mkdir -p _site/assets/drawings
           cp index.html _site/
           cp -r src _site/
-          cp -r assets/drawings _site/assets/
+          cp -r assets/drawings/web _site/assets/drawings/
+
+      # Failsafe: refuse to deploy if characters.json references a web copy
+      # that is missing (the app uses web/ first; a missing file would mean
+      # grey placeholder cards in production).
+      - name: Verify drawings have web copies
+        run: |
+          node -e 'const fs = require("fs");
+          const manifest = JSON.parse(fs.readFileSync("_site/src/characters.json", "utf8"));
+          const webOf = (file) => file.replace("/drawings/", "/drawings/web/").replace(/\.png$/i, ".jpg");
+          const missing = [...new Set(manifest.map((e) => webOf(e.file)))].filter((f) => !fs.existsSync("_site/" + f));
+          if (missing.length) {
+            console.error("Manglende web-kopier:", missing.join(", "));
+            process.exit(1);
+          }
+          console.log("OK: alle", manifest.length, "oppforinger har web-kopier.");'
 
       - name: Configure Pages
         uses: actions/configure-pages@v6
