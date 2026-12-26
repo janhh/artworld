@@ -10,8 +10,10 @@ import * as THREE from 'three';
 import { mulberry32, riverCenterX } from './world.js';
 
 export const CHARACTER_PICK_COUNT = 10;
-export const NEAR_RADIUS = 16; // vinduet åpnes
-export const DISCOVER_RADIUS = NEAR_RADIUS; // når vinduet vises, regnes karakteren som funnet
+export const NEAR_RADIUS = 16; // the window opens, and the character counts as found
+// The window only closes once the distance has passed HIDE_RADIUS. Hysteresis
+// between the open and close radius keeps the window from flickering at the edge.
+export const HIDE_RADIUS = 18;
 
 const PLACEMENT_RADIUS = 172;
 const SPAWN_CLEAR_RADIUS = 32;
@@ -469,7 +471,12 @@ export async function createCharacterField(scene, world, manifest, seed = 1) {
     });
   }
 
-  function nearest(point) {
+  /**
+   * Nearest entity within NEAR_RADIUS. With keepEntityId the already-shown
+   * entity stays on screen until it has left HIDE_RADIUS, so the window does
+   * not flicker when the distance oscillates around the open radius.
+   */
+  function nearest(point, keepEntityId = null) {
     let best = null;
     let bestDistance = NEAR_RADIUS;
     for (const entity of entities) {
@@ -482,25 +489,32 @@ export async function createCharacterField(scene, world, manifest, seed = 1) {
         bestDistance = distance;
       }
     }
-    return best ? { entity: best, distance: bestDistance } : null;
+    if (best || keepEntityId === null) {
+      return best ? { entity: best, distance: bestDistance } : null;
+    }
+
+    const kept = entities.find((entity) => entity.id === keepEntityId);
+    if (!kept) return null;
+    const keptDistance = Math.hypot(
+      kept.group.position.x - point.x,
+      kept.group.position.z - point.z,
+    );
+    return keptDistance <= HIDE_RADIUS ? { entity: kept, distance: keptDistance } : null;
   }
 
+  /**
+   * Discovery follows the proximity window: only the nearest character within
+   * NEAR_RADIUS counts as found, not every character inside the radius at once
+   * (the window only shows one drawing at a time).
+   */
   function checkDiscoveries(point) {
-    let found = 0;
-    for (const entity of entities) {
-      if (entity.discovered) continue;
-      const distance = Math.hypot(
-        entity.group.position.x - point.x,
-        entity.group.position.z - point.z,
-      );
-      if (distance <= DISCOVER_RADIUS) {
-        entity.discovered = true;
-        entity.indicator.visible = true;
-        entity.indicatorPop = 0;
-        found += 1;
-      }
-    }
-    return found;
+    const near = nearest(point);
+    if (!near || near.entity.discovered) return 0;
+
+    near.entity.discovered = true;
+    near.entity.indicator.visible = true;
+    near.entity.indicatorPop = 0;
+    return 1;
   }
 
   function getColliders() {

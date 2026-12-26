@@ -361,18 +361,18 @@ body.touch .menu-fab:not(.hidden) {
   letter-spacing: -0.01em;
 }
 
-/* The version is injected by JS (src/config.js), never hardcoded in HTML. */
+/* The version is injected by JS (src/config.js), never hardcoded in HTML.
+   Sits on its own line below the ArtWorld title so the title stays centered. */
 .app-version {
   display: inline-block;
-  margin-left: 4px;
-  padding: 3px 9px;
+  margin: 0 0 14px;
+  padding: 3px 10px;
   border-radius: 999px;
   background: #eef2ea;
   color: var(--ink-soft);
-  font-size: 0.36em;
+  font-size: 0.68rem;
   font-weight: 650;
   letter-spacing: 0.03em;
-  vertical-align: middle;
   white-space: nowrap;
 }
 

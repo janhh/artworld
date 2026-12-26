@@ -117,6 +117,12 @@ async function start() {
     },
     joystick: dom.joystick,
     joystickKnob: dom.joystickKnob,
+    // S1: hybrid devices can switch input mode mid-session; sync the UI when
+    // controls adopts touch mode (or leaves it).
+    onTouchModeChange: () => {
+      document.body.classList.toggle('touch', controls.touchMode);
+      if (state.phase === 'playing') syncTouchControls();
+    },
   });
 
   controls.setAlwaysRun(settings.alwaysRun);
@@ -269,6 +275,9 @@ async function startGame({ advanceSeason = false } = {}) {
     syncTouchControls();
     updateHud();
     showSeasonToast(season);
+    // M2 retry: the lock request during loading may have been denied (e.g. the
+    // browser's cooldown after leaving pointer lock). Try again once playing.
+    if (!controls.touchMode) controls.requestPointerLock();
   } catch (error) {
     state.phase = 'start';
     dom.loading.classList.add('hidden');
@@ -378,7 +387,8 @@ function updateHud() {
 }
 
 function updateProximity() {
-  const near = state.field.nearest(controls.position);
+  // Hysteresis: keep showing the current drawing until it has clearly left (HIDE_RADIUS).
+  const near = state.field.nearest(controls.position, state.shownEntityId);
 
   if (near) {
     const entity = near.entity;
@@ -396,6 +406,8 @@ function updateProximity() {
     dom.drawingWindow.classList.remove('hidden');
   } else {
     dom.drawingWindow.classList.add('hidden');
+    // Forget the shown character so the window re-opens at the normal radius.
+    state.shownEntityId = null;
   }
 
   const newlyFound = state.field.checkDiscoveries(controls.position);

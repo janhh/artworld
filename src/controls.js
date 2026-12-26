@@ -32,7 +32,16 @@ export class FirstPersonControls {
 
     this.enabled = false;
     this.pointerLocked = false;
-    this.touchMode = window.matchMedia('(pointer: coarse)').matches;
+    // Some hybrids report a fine primary pointer even though the screen is
+    // touch capable (e.g. an iPad in desktop-mode), so the mode is re-checked
+    // when the media query changes or when a real finger touches the canvas.
+    const coarseQuery = window.matchMedia('(pointer: coarse)');
+    this.touchMode = coarseQuery.matches;
+    if (typeof coarseQuery.addEventListener === 'function') {
+      coarseQuery.addEventListener('change', (event) => this._setTouchMode(event.matches));
+    } else if (typeof coarseQuery.addListener === 'function') {
+      coarseQuery.addListener((query) => this._setTouchMode(query.matches));
+    }
 
     // User settings (see src/settings.js), applied at runtime from the menu.
     this.alwaysRun = false;
@@ -116,6 +125,10 @@ export class FirstPersonControls {
   }
 
   _onPointerDown(event) {
+    // First real finger contact adopts touch mode on devices that were
+    // misdetected as desktop (see the coarse pointer query in the constructor).
+    if (event.pointerType === 'touch' && !this.touchMode) this._setTouchMode(true);
+
     if (!this.enabled) return;
 
     if (event.pointerType === 'mouse') {
@@ -260,6 +273,13 @@ export class FirstPersonControls {
 
   setInvertMouse(enabled) {
     this.invertMouse = enabled === true;
+  }
+
+  /** Flips touch/desktop mode once and lets main.js sync the HUD via callback. */
+  _setTouchMode(enabled) {
+    if (this.touchMode === Boolean(enabled)) return;
+    this.touchMode = Boolean(enabled);
+    this.options.onTouchModeChange?.();
   }
 
   requestPointerLock() {
