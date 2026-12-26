@@ -32,6 +32,8 @@ const dom = {
   hint: document.getElementById('hint'),
   joystick: document.getElementById('joystick'),
   joystickKnob: document.getElementById('joystick-knob'),
+  lookJoystick: document.getElementById('look-joystick'),
+  lookJoystickKnob: document.getElementById('look-joystick-knob'),
   btnMenu: document.getElementById('btn-menu'),
   loading: document.getElementById('loading'),
   startScreen: document.getElementById('start-screen'),
@@ -120,6 +122,10 @@ async function start() {
     },
     joystick: dom.joystick,
     joystickKnob: dom.joystickKnob,
+    lookJoystick: dom.lookJoystick,
+    lookJoystickKnob: dom.lookJoystickKnob,
+    // Touches inside the HUD/hint should not start a camera drag.
+    uiBlockers: [dom.hud, dom.hint],
     // S1: hybrid devices can switch input mode mid-session; sync the UI when
     // controls adopts touch mode (or leaves it).
     onTouchModeChange: () => {
@@ -253,7 +259,9 @@ async function startGame({ advanceSeason = false } = {}) {
   dom.hud.classList.add('hidden');
   dom.hint.classList.add('hidden');
   dom.joystick.classList.add('hidden');
+  dom.lookJoystick.classList.add('hidden');
   dom.btnMenu.classList.add('hidden');
+  dom.hud.classList.remove('hud-suppressed');
 
   state.phase = 'loading';
   controls.setEnabled(false);
@@ -305,6 +313,7 @@ function openMenu() {
   dom.menu.classList.remove('hidden');
   dom.hint.classList.add('hidden');
   dom.joystick.classList.add('hidden');
+  dom.lookJoystick.classList.add('hidden');
   dom.btnMenu.classList.add('hidden');
   if (document.pointerLockElement) document.exitPointerLock();
 }
@@ -332,7 +341,9 @@ function completeGame() {
   controls.setEnabled(false);
   dom.hint.classList.add('hidden');
   dom.joystick.classList.add('hidden');
+  dom.lookJoystick.classList.add('hidden');
   dom.btnMenu.classList.add('hidden');
+  dom.hud.classList.remove('hud-suppressed');
   dom.drawingWindow.classList.add('hidden');
   dom.complete.classList.remove('hidden');
   if (document.pointerLockElement) document.exitPointerLock();
@@ -350,6 +361,7 @@ function hideOverlays() {
 
 function syncTouchControls() {
   dom.joystick.classList.toggle('hidden', !controls.touchMode);
+  dom.lookJoystick.classList.toggle('hidden', !controls.touchMode);
   dom.btnMenu.classList.toggle('hidden', !controls.touchMode);
 }
 
@@ -418,6 +430,10 @@ function updateProximity() {
     // Forget the shown character so the window re-opens at the normal radius.
     state.shownEntityId = null;
   }
+
+  // The window owns the top-left corner, so the season badge and found counter
+  // step aside while it is visible and come back when it closes.
+  dom.hud.classList.toggle('hud-suppressed', Boolean(near));
 
   const newlyFound = state.field.checkDiscoveries(controls.position);
   if (newlyFound > 0) {

@@ -10,6 +10,7 @@ const EYE_HEIGHT = 1.7;
 const PLAYER_RADIUS = 0.7;
 const MOUSE_SENSITIVITY = 0.0023;
 const TOUCH_SENSITIVITY = 0.0045;
+const LOOK_JOY_SPEED = 2.1; // radians per second at full tilt
 
 const MOVE_KEYS = new Set([
   'KeyW',
@@ -65,6 +66,13 @@ export class FirstPersonControls {
     this.joyCenter = { x: 0, y: 0 };
     this.joyRadius = 46;
 
+    // Separate pointer/axis state for the right-hand look joystick so both
+    // sticks can be used at the same time with different fingers.
+    this.lookJoyPointerId = null;
+    this.lookJoyAxis = { x: 0, y: 0 };
+    this.lookJoyCenter = { x: 0, y: 0 };
+    this.lookJoyRadius = 46;
+
     camera.rotation.order = 'YXZ';
     this._bindEvents();
   }
@@ -114,6 +122,15 @@ export class FirstPersonControls {
       joystick.addEventListener('pointerup', (event) => this._onJoystickUp(event));
       joystick.addEventListener('pointercancel', (event) => this._onJoystickUp(event));
     }
+
+    // Right-hand joystick for looking around (touch only).
+    const lookJoystick = this.options.lookJoystick;
+    if (lookJoystick) {
+      lookJoystick.addEventListener('pointerdown', (event) => this._onLookJoystickDown(event));
+      lookJoystick.addEventListener('pointermove', (event) => this._onLookJoystickMove(event));
+      lookJoystick.addEventListener('pointerup', (event) => this._onLookJoystickUp(event));
+      lookJoystick.addEventListener('pointercancel', (event) => this._onLookJoystickUp(event));
+    }
   }
 
   _onKeyDown(event) {
@@ -140,7 +157,12 @@ export class FirstPersonControls {
       return;
     }
 
-    // Touch: dra på skjermen for å se seg rundt.
+    // Touch: drag the free screen to look around. Joysticks and HUD areas have
+    // priority, and only one drag finger is tracked at a time.
+    if (this.lookJoyPointerId !== null) return;
+    if (this.lookPointerId !== null) return;
+    if (this._isPointerOverUi(event.clientX, event.clientY)) return;
+
     this.lookPointerId = event.pointerId;
     this.lastPointerX = event.clientX;
     this.lastPointerY = event.clientY;
@@ -179,6 +201,17 @@ export class FirstPersonControls {
     if (event.pointerType === 'mouse') this.dragLook = false;
   }
 
+  /** True when the point lies inside a UI area that must not drag the camera. */
+  _isPointerOverUi(x, y) {
+    for (const element of this.options.uiBlockers ?? []) {
+      if (!element || element.classList.contains('hidden')) continue;
+      const rect = element.getBoundingClientRect();
+      if (rect.width === 0 || rect.height === 0) continue;
+      if (x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom) return true;
+    }
+    return false;
+  }
+
   /** Mouse look honours the invert-mouse setting; touch look stays unchanged. */
   _applyMouseLook(dx, dy) {
     this._look(dx, this.invertMouse ? -dy : dy, MOUSE_SENSITIVITY);
@@ -200,6 +233,7 @@ export class FirstPersonControls {
 
   _onJoystickDown(event) {
     if (!this.enabled) return;
+    if (this.joyPointerId !== null) return;
     event.preventDefault();
     this.joyPointerId = event.pointerId;
 
@@ -247,6 +281,56 @@ export class FirstPersonControls {
     }
   }
 
+  _onLookJoystickDown(event) {
+    if (!this.enabled) return;
+    if (this.lookJoyPointerId !== null) return;
+    event.preventDefault();
+    this.lookJoyPointerId = event.pointerId;
+
+    const rect = this.options.lookJoystick.getBoundingClientRect();
+    this.lookJoyCenter.x = rect.left + rect.width / 2;
+    this.lookJoyCenter.y = rect.top + rect.height / 2;
+    this.lookJoyRadius = rect.width * 0.38;
+
+    try {
+      this.options.lookJoystick.setPointerCapture(event.pointerId);
+    } catch {
+      /* ignore pointer capture failures */
+    }
+    this._updateLookJoystick(event.clientX, event.clientY);
+  }
+
+  _onLookJoystickMove(event) {
+    if (this.lookJoyPointerId !== event.pointerId) return;
+    event.preventDefault();
+    this._updateLookJoystick(event.clientX, event.clientY);
+  }
+
+  _onLookJoystickUp(event) {
+    if (this.lookJoyPointerId !== event.pointerId) return;
+    this.lookJoyPointerId = null;
+    this.lookJoyAxis.x = 0;
+    this.lookJoyAxis.y = 0;
+    const knob = this.options.lookJoystickKnob;
+    if (knob) knob.style.transform = '';
+  }
+
+  _updateLookJoystick(clientX, clientY) {
+    const dx = clientX - this.lookJoyCenter.x;
+    const dy = clientY - this.lookJoyCenter.y;
+    const length = Math.hypot(dx, dy);
+    const max = Math.max(1, this.lookJoyRadius);
+    const scale = length > max ? max / length : 1;
+
+    this.lookJoyAxis.x = (dx * scale) / max;
+    this.lookJoyAxis.y = (dy * scale) / max;
+
+    const knob = this.options.lookJoystickKnob;
+    if (knob) {
+      knob.style.transform = `translate(${dx * scale}px, ${dy * scale}px)`;
+    }
+  }
+
   _clearInput() {
     this.keys.clear();
     this.velocity.set(0, 0, 0);
@@ -257,6 +341,12 @@ export class FirstPersonControls {
     this.joyAxis.y = 0;
     const knob = this.options.joystickKnob;
     if (knob) knob.style.transform = '';
+
+    this.lookJoyPointerId = null;
+    this.lookJoyAxis.x = 0;
+    this.lookJoyAxis.y = 0;
+    const lookKnob = this.options.lookJoystickKnob;
+    if (lookKnob) lookKnob.style.transform = '';
   }
 
   /* ----------------------------- Kamera ----------------------------- */
@@ -308,6 +398,14 @@ export class FirstPersonControls {
 
   update(dt) {
     if (!this.enabled || dt <= 0) return;
+
+    // Right joystick (touch): look continuously while it is held. The pitch is
+    // clamped inside _look, and invert-mouse also applies to this stick.
+    if (this.lookJoyAxis.x !== 0 || this.lookJoyAxis.y !== 0) {
+      const step = LOOK_JOY_SPEED * dt;
+      const dy = this.invertMouse ? -this.lookJoyAxis.y : this.lookJoyAxis.y;
+      this._look(this.lookJoyAxis.x * step, dy * step, 1);
+    }
 
     // Ønsket retning i lokalt rom (fram = -Z når yaw = 0).
     let forward = 0;

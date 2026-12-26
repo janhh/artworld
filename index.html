@@ -38,13 +38,17 @@
 
   <div id="hint" class="hint hidden">
     <span class="desktop-only"><b>WASD</b> gå · <b>mus</b> se · <b>ESC</b> meny</span>
-    <span class="touch-only">Spaken for å gå · dra for å se</span>
+    <span class="touch-only">Venstre spak går · høyre spak ser</span>
   </div>
 
   <div id="season-toast" class="season-toast hidden" aria-live="polite"></div>
 
   <div id="joystick" class="joystick hidden" aria-hidden="true">
     <div id="joystick-knob" class="joystick-knob"></div>
+  </div>
+
+  <div id="look-joystick" class="joystick joystick-look hidden" aria-hidden="true">
+    <div id="look-joystick-knob" class="joystick-knob"></div>
   </div>
 
   <button id="btn-menu" class="menu-fab hidden" aria-label="Åpne menyen">Meny</button>
@@ -59,7 +63,7 @@
       <span id="app-version" class="app-version"></span>
       <p class="lead">Ti tegninger har fått liv i en liten skog med bekk, sol og åser. Gå rundt og finn dem alle.</p>
       <p class="small desktop-only">Bruk <b>WASD</b> eller piltastene for å gå, musa for å se deg rundt, og <b>ESC</b> for meny. Når du kommer nær en tegning åpnes den i et vindu.</p>
-      <p class="small touch-only">Bruk spaken nederst til venstre for å gå, og dra med fingeren på resten av skjermen for å se deg rundt.</p>
+      <p class="small touch-only">Bruk spaken nederst til venstre for å gå og spaken nederst til høyre for å se deg rundt. Du kan også dra på skjermen utenfor spakene.</p>
       <button id="btn-start" class="btn primary" disabled>Start eventyret</button>
       <p id="start-status" class="status">Laster verden …</p>
     </div>
