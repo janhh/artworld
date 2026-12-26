@@ -21,4 +21,5 @@ other works, or commercial use requires the artist's consent.
 ---
 
 Dokumentasjonen i mappen (`notes.md`, `web/README.md` osv.) regnes som
-prosjektdokumentasjon og følger MIT-lisensen i prosjektroten.
+prosjektdokumentasjon for akkurat dette settet med tegninger og bilder og
+kan derfor ikke gjenbrukes direkte uten tilpasning.
