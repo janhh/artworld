@@ -29,7 +29,7 @@
     "name": "Hånden med røde negler",
     "behavior": "static",
     "description": "Hånd med fem rødlakkerte negler og et rosa hjerte på hver side, egnet som et flatt bakkemotiv.",
-    "crop": { "x": 0.225, "y": 0.0, "width": 0.475, "height": 0.45 }
+    "crop": { "x": 0.309, "y": 0.013, "width": 0.273, "height": 0.424 }
   },
   {
     "id": "sparkling-kitten",
