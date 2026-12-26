@@ -4,7 +4,8 @@
 import * as THREE from 'three';
 
 const MOVE_SPEED = 8.5;
-const SPRINT_SPEED = 14;
+// 10 % faster than the previous sprint speed (14), so walking and running differ clearly.
+const SPRINT_SPEED = 15.4;
 const EYE_HEIGHT = 1.7;
 const PLAYER_RADIUS = 0.7;
 const MOUSE_SENSITIVITY = 0.0023;
@@ -79,6 +80,14 @@ export class FirstPersonControls {
       this.pointerLocked = false;
     });
 
+    // Pointer lock: listen on the document. Mouse look then works regardless of
+    // which element has focus, and the player can walk (WASD) while looking
+    // around. Without pointer lock, the drag fallback in _onPointerMove is used.
+    document.addEventListener('mousemove', (event) => {
+      if (!this.enabled || !this.pointerLocked) return;
+      this._look(event.movementX || 0, event.movementY || 0, MOUSE_SENSITIVITY);
+    });
+
     this.dom.addEventListener('pointerdown', (event) => this._onPointerDown(event));
     this.dom.addEventListener('pointermove', (event) => this._onPointerMove(event));
     window.addEventListener('pointerup', (event) => this._onPointerUp(event));
@@ -127,11 +136,8 @@ export class FirstPersonControls {
 
   _onPointerMove(event) {
     if (!this.enabled) return;
-
-    if (event.pointerType === 'mouse' && this.pointerLocked) {
-      this._look(event.movementX || 0, event.movementY || 0, MOUSE_SENSITIVITY);
-      return;
-    }
+    // With pointer lock active, mouse look is handled by document.mousemove above.
+    if (this.pointerLocked) return;
 
     if (event.pointerType === 'touch' && this.lookPointerId === event.pointerId) {
       const dx = event.clientX - this.lastPointerX;

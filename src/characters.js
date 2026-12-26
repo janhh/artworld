@@ -1,8 +1,10 @@
 // characters.js – karakterer fra manifestet: utvalg, plassering, oppførsel og nærhet.
 //
-// Hver tegning blir en «kort»-billboard som står på terrenget og alltid vender
-// mot kameraet (klassisk DOOM-følelse). Noen står i ro, andre vandrer rolig
-// rundt hjemstedet sitt.
+// Each drawing becomes a card billboard that stands on the terrain and always
+// faces the camera (classic DOOM feel). The card uses the `crop` region from the
+// manifest, while the proximity window shows the full original drawing. Some
+// stand still, others slowly roam around their home spot. Once a character is
+// found, a green check mark floats above its card.
 
 import * as THREE from 'three';
 import { mulberry32, riverCenterX } from './world.js';
@@ -106,7 +108,7 @@ function placeCharacters(entries, world, random) {
 /* Teksturer                                                           */
 /* ------------------------------------------------------------------ */
 
-function loadTextureWithFallback(urls) {
+function loadImageWithFallback(urls) {
   return new Promise((resolve, reject) => {
     let index = 0;
     const next = () => {
@@ -114,53 +116,80 @@ function loadTextureWithFallback(urls) {
         reject(new Error(`Kunne ikke laste bilde: ${urls[0]}`));
         return;
       }
-      const url = urls[index];
+      const image = new Image();
+      image.decoding = 'async';
+      image.onload = () => resolve(image);
+      image.onerror = () => next();
+      image.src = urls[index];
       index += 1;
-      new THREE.TextureLoader().load(
-        url,
-        (texture) => resolve(texture),
-        undefined,
-        () => next(),
-      );
     };
     next();
   });
 }
 
-function loadCardTexture(file, cache) {
+/** Loads (and caches) the full image once per file, regardless of how many crops use it. */
+function loadBaseImage(file, cache) {
   if (cache.has(file)) return cache.get(file);
-  const promise = loadTextureWithFallback([optimizedImagePath(file), file]).then((source) => {
-    const texture = toCardTexture(source);
-    texture.colorSpace = THREE.SRGBColorSpace;
-    texture.anisotropy = 4;
-    texture.minFilter = THREE.LinearMipmapLinearFilter;
-    return texture;
-  });
+  const promise = loadImageWithFallback([optimizedImagePath(file), file]);
   cache.set(file, promise);
   return promise;
 }
 
+/** Converts a normalized `crop` region from the manifest into pixel coordinates. */
+function cropToPixels(crop, imageWidth, imageHeight) {
+  const clamp01 = (value) => Math.min(1, Math.max(0, Number(value) || 0));
+  if (!crop || typeof crop !== 'object') {
+    return { x: 0, y: 0, width: imageWidth, height: imageHeight };
+  }
+
+  const x = clamp01(crop.x);
+  const y = clamp01(crop.y);
+  const width = Math.min(1 - x, Math.max(0.001, Number(crop.width) || 1));
+  const height = Math.min(1 - y, Math.max(0.001, Number(crop.height) || 1));
+
+  return {
+    x: Math.round(x * imageWidth),
+    y: Math.round(y * imageHeight),
+    width: Math.max(1, Math.round(width * imageWidth)),
+    height: Math.max(1, Math.round(height * imageHeight)),
+  };
+}
+
 /**
- * Skalerer ned tegningen og gir den litt mer kontrast, slik at fargestift-
- * strekene synes bedre på avstand. Holder GPU-minnet lite.
+ * Crops the drawing according to `crop` from the manifest and builds the texture
+ * for the 3D card. Adds a little contrast so the crayon strokes read from afar,
+ * and keeps GPU memory small.
  */
-function toCardTexture(source) {
-  const image = source.image;
+function createCardTexture(image, crop) {
+  const source = cropToPixels(crop, image.width, image.height);
   const canvas = document.createElement('canvas');
-  if (!image || !image.width || !image.height) return source;
 
   const maxSize = 1024;
-  const scale = Math.min(1, maxSize / Math.max(image.width, image.height));
-  canvas.width = Math.max(1, Math.round(image.width * scale));
-  canvas.height = Math.max(1, Math.round(image.height * scale));
+  const scale = Math.min(1, maxSize / Math.max(source.width, source.height));
+  canvas.width = Math.max(1, Math.round(source.width * scale));
+  canvas.height = Math.max(1, Math.round(source.height * scale));
 
   const ctx = canvas.getContext('2d');
-  if (!ctx) return source;
+  if (!ctx) throw new Error('2D-canvas er ikke tilgjengelig');
 
   ctx.filter = 'contrast(1.06) saturate(1.08)';
-  ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
-  source.dispose();
-  return new THREE.CanvasTexture(canvas);
+  ctx.drawImage(
+    image,
+    source.x,
+    source.y,
+    source.width,
+    source.height,
+    0,
+    0,
+    canvas.width,
+    canvas.height,
+  );
+
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = 4;
+  texture.minFilter = THREE.LinearMipmapLinearFilter;
+  return texture;
 }
 
 /* ------------------------------------------------------------------ */
@@ -200,6 +229,45 @@ function createShadowTexture() {
   return texture;
 }
 
+/** Green check mark that floats above characters the player has already found. */
+function createCheckTexture() {
+  const size = 128;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+
+  // Soft shadow keeps the mark legible against both sky and grass.
+  ctx.beginPath();
+  ctx.arc(64, 68, 46, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(20, 40, 30, 0.22)';
+  ctx.fill();
+
+  // Green circle with a light rim.
+  ctx.beginPath();
+  ctx.arc(64, 60, 45, 0, Math.PI * 2);
+  ctx.fillStyle = '#2f9e6e';
+  ctx.fill();
+  ctx.lineWidth = 6;
+  ctx.strokeStyle = '#fffdf6';
+  ctx.stroke();
+
+  // The check mark.
+  ctx.beginPath();
+  ctx.moveTo(42, 61);
+  ctx.lineTo(57, 77);
+  ctx.lineTo(88, 42);
+  ctx.lineWidth = 12;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.strokeStyle = '#ffffff';
+  ctx.stroke();
+
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return texture;
+}
+
 /**
  * Lager alle karakterene for en runde og returnerer et «felt» med
  * oppdatering, nærhetssøk og opprydding.
@@ -213,18 +281,26 @@ export async function createCharacterField(scene, world, manifest, seed = 1) {
   group.name = 'characters';
   scene.add(group);
 
-  const textureCache = new Map();
+  const imageCache = new Map();
   const loadedTextures = await Promise.all(
     entries.map(async (entry) => {
       try {
-        return await loadCardTexture(entry.file, textureCache);
+        const image = await loadBaseImage(entry.file, imageCache);
+        return createCardTexture(image, entry.crop);
       } catch {
-        return null; // manglende bilde skal ikke stoppe hele verdenen
+        return null; // a missing image must not take down the whole world
       }
     }),
   );
 
   const shadowTexture = createShadowTexture();
+  const checkTexture = createCheckTexture();
+  const checkMaterial = new THREE.SpriteMaterial({
+    map: checkTexture,
+    transparent: true,
+    depthWrite: false,
+    toneMapped: false,
+  });
   const rimMaterial = new THREE.MeshBasicMaterial({
     color: 0x46523f,
     side: THREE.DoubleSide,
@@ -244,15 +320,16 @@ export async function createCharacterField(scene, world, manifest, seed = 1) {
     toneMapped: false,
   });
 
-  const materials = [rimMaterial, frameMaterial, shadowMaterial];
+  const materials = [rimMaterial, frameMaterial, shadowMaterial, checkMaterial];
   const entities = [];
 
   entries.forEach((entry, index) => {
     const spot = spots[index];
     const texture = loadedTextures[index];
     const height = cardHeightFor(entry);
+    // The crop decides the card shape, not the full original image.
     const aspect = texture?.image ? texture.image.width / texture.image.height : 1.25;
-    const width = height * THREE.MathUtils.clamp(aspect, 0.7, 1.6);
+    const width = height * THREE.MathUtils.clamp(aspect, 0.25, 2.2);
 
     const entityGroup = new THREE.Group();
     entityGroup.name = `character-${entry.id}`;
@@ -281,7 +358,14 @@ export async function createCharacterField(scene, world, manifest, seed = 1) {
     const face = new THREE.Mesh(new THREE.PlaneGeometry(width, height), faceMaterial);
     face.position.set(0, height / 2 + 0.18, 0.02);
 
-    pivot.add(rim, frame, face);
+    // Green check mark floating above the card once the character is found.
+    const indicator = new THREE.Sprite(checkMaterial);
+    const indicatorBaseScale = 1 + height * 0.06;
+    indicator.scale.setScalar(indicatorBaseScale);
+    indicator.position.set(0, height + 0.95, 0);
+    indicator.visible = false;
+
+    pivot.add(rim, frame, face, indicator);
     entityGroup.add(pivot);
     group.add(entityGroup);
     materials.push(faceMaterial);
@@ -294,6 +378,9 @@ export async function createCharacterField(scene, world, manifest, seed = 1) {
       entry,
       group: entityGroup,
       pivot,
+      indicator,
+      indicatorBaseScale,
+      indicatorPop: 0,
       height,
       width,
       home: new THREE.Vector3(spot.x, entityGroup.position.y, spot.z),
@@ -309,7 +396,7 @@ export async function createCharacterField(scene, world, manifest, seed = 1) {
     });
   });
 
-  // Egen PRNG per entitet gir variert, men reproduserbar vandring.
+  // One PRNG per entity gives varied but reproducible wandering.
   const entityRandoms = entries.map((_entry, index) => mulberry32((seed ^ Math.imul(index + 1, 2654435761)) >>> 0));
 
   function chooseWanderTarget(entity, entityRandom) {
@@ -370,6 +457,15 @@ export async function createCharacterField(scene, world, manifest, seed = 1) {
         camera.position.x - entity.group.position.x,
         camera.position.z - entity.group.position.z,
       );
+
+      // The check mark pops in and then stays above the character.
+      if (entity.indicator.visible) {
+        entity.indicatorPop = Math.min(1, entity.indicatorPop + dt * 3.5);
+        const pop = 1 - Math.pow(1 - entity.indicatorPop, 3);
+        entity.indicator.scale.setScalar(entity.indicatorBaseScale * (0.4 + 0.6 * pop));
+        entity.indicator.position.y =
+          entity.height + 0.95 + Math.sin(elapsed * 2 + entity.phase) * 0.06;
+      }
     });
   }
 
@@ -399,6 +495,8 @@ export async function createCharacterField(scene, world, manifest, seed = 1) {
       );
       if (distance <= DISCOVER_RADIUS) {
         entity.discovered = true;
+        entity.indicator.visible = true;
+        entity.indicatorPop = 0;
         found += 1;
       }
     }
@@ -421,6 +519,7 @@ export async function createCharacterField(scene, world, manifest, seed = 1) {
     for (const material of materials) material.dispose();
     shadowGeometry.dispose();
     shadowTexture.dispose();
+    checkTexture.dispose();
     for (const texture of loadedTextures) texture?.dispose();
   }
 
