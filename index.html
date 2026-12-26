@@ -14,6 +14,10 @@
 
   <!-- HUD: hvor mange karakterer som er funnet -->
   <div id="hud" class="hud hidden">
+    <div class="hud-season">
+      <span id="hud-season-dot" class="hud-season-dot"></span>
+      <span id="hud-season-name"></span>
+    </div>
     <div class="hud-card">
       <div class="hud-count"><span id="hud-found">0</span><span class="hud-slash">/</span><span id="hud-total">10</span></div>
       <div class="hud-sub">karakterer funnet</div>
@@ -36,6 +40,8 @@
     <span class="desktop-only"><b>WASD</b> gå · <b>mus</b> se · <b>ESC</b> meny</span>
     <span class="touch-only">Spaken for å gå · dra for å se</span>
   </div>
+
+  <div id="season-toast" class="season-toast hidden" aria-live="polite"></div>
 
   <div id="joystick" class="joystick hidden" aria-hidden="true">
     <div id="joystick-knob" class="joystick-knob"></div>

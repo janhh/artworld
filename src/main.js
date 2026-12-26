@@ -2,6 +2,7 @@
 
 import * as THREE from 'three';
 import { APP_VERSION } from './config.js';
+import { getSeason, loadSeason, nextSeason, saveSeason } from './seasons.js';
 import { loadSettings, saveSettings } from './settings.js';
 import { createWorld } from './world.js';
 import { FirstPersonControls } from './controls.js';
@@ -20,6 +21,9 @@ const dom = {
   hudTotal: document.getElementById('hud-total'),
   hudRemaining: document.getElementById('hud-remaining'),
   hudBarFill: document.getElementById('hud-bar-fill'),
+  hudSeasonName: document.getElementById('hud-season-name'),
+  hudSeasonDot: document.getElementById('hud-season-dot'),
+  seasonToast: document.getElementById('season-toast'),
   drawingWindow: document.getElementById('drawing-window'),
   drawingImage: document.getElementById('drawing-image'),
   drawingTitle: document.getElementById('drawing-title'),
@@ -49,8 +53,11 @@ const dom = {
 // Version comes from the single source of truth and is injected into the UI.
 dom.appVersion.textContent = APP_VERSION;
 
-// Settings are scoped to APP_VERSION; stale keys from older versions are removed.
+// Settings and the season are scoped to APP_VERSION; stale keys are removed.
 const settings = loadSettings();
+let currentSeasonId = loadSeason();
+let seasonToastTimer = 0;
+let seasonToastHideTimer = 0;
 
 const state = {
   phase: 'boot', // boot | start | loading | playing | paused | complete
@@ -93,7 +100,8 @@ async function start() {
   scene = new THREE.Scene();
   camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.1, 1600);
 
-  world = createWorld(scene);
+  world = createWorld(scene, getSeason(currentSeasonId));
+  updateSeasonUi(getSeason(currentSeasonId));
 
   controls = new FirstPersonControls(camera, dom.canvas, {
     heightAt: world.heightAt,
@@ -137,8 +145,10 @@ function bindUi() {
   dom.btnStart.addEventListener('click', () => startGame());
   dom.btnResume.addEventListener('click', () => closeMenu());
   dom.btnRestart.addEventListener('click', () => {
+    // Only a completed round moves the cycle forward; otherwise the season stays.
+    const completedRound = Boolean(state.field && state.field.foundCount >= state.field.total);
     closeMenu();
-    startGame();
+    startGame({ advanceSeason: completedRound });
   });
   dom.btnHelp.addEventListener('click', () => {
     const visible = dom.helpBox.classList.toggle('hidden');
@@ -174,7 +184,7 @@ function bindUi() {
   });
   dom.btnCompleteRestart.addEventListener('click', () => {
     dom.complete.classList.add('hidden');
-    startGame();
+    startGame({ advanceSeason: true });
   });
 
   // Klikk på selve verden kan gjenoppta musekontrollen.
@@ -208,11 +218,20 @@ function bindUi() {
 /* Spillflyt                                                           */
 /* ------------------------------------------------------------------ */
 
-async function startGame() {
+async function startGame({ advanceSeason = false } = {}) {
   if (state.starting || state.manifest.length === 0) return;
 
   state.starting = true;
   const token = (state.token += 1);
+
+  if (advanceSeason) {
+    currentSeasonId = nextSeason(currentSeasonId);
+    saveSeason(currentSeasonId);
+  }
+
+  const season = getSeason(currentSeasonId);
+  world.applySeason(season);
+  updateSeasonUi(season);
 
   hideOverlays();
   dom.loading.classList.remove('hidden');
@@ -249,6 +268,7 @@ async function startGame() {
     dom.hint.classList.remove('hidden');
     syncTouchControls();
     updateHud();
+    showSeasonToast(season);
   } catch (error) {
     state.phase = 'start';
     dom.loading.classList.add('hidden');
@@ -313,6 +333,34 @@ function hideOverlays() {
 function syncTouchControls() {
   dom.joystick.classList.toggle('hidden', !controls.touchMode);
   dom.btnMenu.classList.toggle('hidden', !controls.touchMode);
+}
+
+/* ------------------------------------------------------------------ */
+/* Seasons                                                             */
+/* ------------------------------------------------------------------ */
+
+function updateSeasonUi(season) {
+  dom.hudSeasonName.textContent = season.label;
+  dom.hudSeasonDot.style.backgroundColor = `#${season.badgeColor.toString(16).padStart(6, '0')}`;
+}
+
+function showSeasonToast(season) {
+  window.clearTimeout(seasonToastTimer);
+  window.clearTimeout(seasonToastHideTimer);
+
+  dom.seasonToast.textContent = season.label;
+  dom.seasonToast.classList.remove('hidden');
+  dom.seasonToast.classList.remove('show');
+  // Force a reflow so the entrance transition also runs on back-to-back rounds.
+  void dom.seasonToast.offsetWidth;
+  dom.seasonToast.classList.add('show');
+
+  seasonToastTimer = window.setTimeout(() => {
+    dom.seasonToast.classList.remove('show');
+    seasonToastHideTimer = window.setTimeout(() => {
+      dom.seasonToast.classList.add('hidden');
+    }, 320);
+  }, 2200);
 }
 
 /* ------------------------------------------------------------------ */

@@ -56,7 +56,35 @@ body.touch .desktop-only {
   z-index: 5;
   top: max(14px, env(safe-area-inset-top));
   left: max(14px, env(safe-area-inset-left));
+  display: grid;
+  gap: 8px;
+  justify-items: start;
   pointer-events: none;
+}
+
+.hud-season {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.7);
+  border-radius: 999px;
+  background: rgba(255, 253, 246, 0.88);
+  box-shadow: 0 8px 22px rgba(24, 45, 56, 0.16);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  color: var(--ink);
+  font-size: 0.76rem;
+  font-weight: 650;
+  letter-spacing: 0.02em;
+}
+
+.hud-season-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #6fae4a;
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.8);
 }
 
 .hud-card {
@@ -207,6 +235,33 @@ body.touch .desktop-only {
 
 .hint b {
   color: #d9ffe9;
+}
+
+/* ---------- Season announcement ---------- */
+
+.season-toast {
+  position: fixed;
+  z-index: 7;
+  top: 15%;
+  left: 50%;
+  transform: translate(-50%, -6px);
+  padding: 10px 24px;
+  border-radius: 999px;
+  background: rgba(34, 49, 58, 0.72);
+  color: #fff;
+  font-size: 1.05rem;
+  font-weight: 650;
+  letter-spacing: 0.05em;
+  opacity: 0;
+  pointer-events: none;
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  transition: opacity 0.3s ease, transform 0.3s ease;
+}
+
+.season-toast.show {
+  opacity: 1;
+  transform: translate(-50%, 0);
 }
 
 /* ---------- Spak for touch ---------- */
@@ -553,6 +608,13 @@ body.touch .menu-fab:not(.hidden) {
 
   .panel .lead {
     font-size: 0.9rem;
+  }
+
+  /* Keep the season announcement clear of the HUD card on narrow screens. */
+  .season-toast {
+    top: 25%;
+    padding: 8px 18px;
+    font-size: 0.95rem;
   }
 }
 

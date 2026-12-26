@@ -2,6 +2,7 @@
 // Alt genereres prosedyrisk med deterministisk støy, slik at verden er lik hver gang.
 
 import * as THREE from 'three';
+import { DEFAULT_SEASON, getSeason } from './seasons.js';
 
 export const WORLD_SIZE = 420;
 export const WORLD_HALF = WORLD_SIZE / 2;
@@ -11,19 +12,6 @@ export const WALK_LIMIT = WORLD_HALF - 16;
 const RIVER_WIDTH = 8.5;
 const RIVER_BED = WATER_LEVEL - 2.2;
 const TERRAIN_SEGMENTS = 180;
-
-// Solretning (peker fra verden og opp mot sola).
-const SUN_DIRECTION = new THREE.Vector3(0.42, 0.6, 0.34).normalize();
-const FOG_COLOR = 0xd2e7f7;
-const SKY_TOP = new THREE.Color(0x3f8fd6);
-const SKY_BOTTOM = new THREE.Color(FOG_COLOR);
-
-const GRASS_A = new THREE.Color(0x6cad49);
-const GRASS_B = new THREE.Color(0x93c95a);
-const GRASS_DARK = new THREE.Color(0x4f8f3f);
-const SAND = new THREE.Color(0xcdb887);
-const ROCK = new THREE.Color(0x8a8d7c);
-const MUD = new THREE.Color(0x6d7f5a);
 
 /* ------------------------------------------------------------------ */
 /* Hjelpere                                                            */
@@ -131,25 +119,66 @@ export function findSpawnPoint() {
 /* Bygging                                                             */
 /* ------------------------------------------------------------------ */
 
-export function createWorld(scene) {
+export function createWorld(scene, initialSeason = getSeason(DEFAULT_SEASON)) {
   const group = new THREE.Group();
   group.name = 'world';
   scene.add(group);
 
-  scene.background = new THREE.Color(FOG_COLOR);
-  scene.fog = new THREE.Fog(FOG_COLOR, 90, 320);
+  // Colours are filled in by applySeason() before the first frame is rendered.
+  scene.background = new THREE.Color(0x000000);
+  scene.fog = new THREE.Fog(0x000000, 90, 320);
 
   const spawn = findSpawnPoint();
   const obstacles = [];
 
-  buildLights(scene);
+  const { hemi, sun: sunLight } = buildLights(scene);
   const sky = buildSky(group);
-  const sun = buildSun(group);
+  const sunSprite = buildSun(group);
   const water = buildWater(group);
-  buildTerrain(group);
-  buildTrees(group, spawn, obstacles);
+  const terrain = buildTerrain(group);
+  const { trunkMaterial, leafMaterials } = buildTrees(group, spawn, obstacles);
   buildRocks(group, spawn, obstacles);
-  const clouds = buildClouds(group);
+  const { clouds, material: cloudMaterial } = buildClouds(group);
+
+  const sunDirection = new THREE.Vector3(0, 1, 0);
+
+  /** Restyles the existing scene in place; no geometry is rebuilt. */
+  function applySeason(season) {
+    paintTerrain(terrain.geometry, season.terrain);
+
+    water.material.color.set(season.water.color);
+    water.material.opacity = season.water.opacity;
+    water.material.roughness = season.water.roughness;
+    water.material.metalness = season.water.metalness;
+
+    sky.material.uniforms.topColor.value.set(season.sky.top);
+    sky.material.uniforms.bottomColor.value.set(season.sky.bottom);
+
+    scene.fog.color.set(season.fog.color);
+    scene.fog.near = season.fog.near;
+    scene.fog.far = season.fog.far;
+    scene.background.set(season.fog.color);
+
+    hemi.color.set(season.light.hemiSky);
+    hemi.groundColor.set(season.light.hemiGround);
+    hemi.intensity = season.light.hemiIntensity;
+
+    sunLight.color.set(season.light.sunColor);
+    sunLight.intensity = season.light.sunIntensity;
+    sunDirection.set(...season.light.sunDirection).normalize();
+    sunLight.position.copy(sunDirection).multiplyScalar(140);
+
+    sunSprite.material.color.set(season.light.sunSpriteColor);
+
+    trunkMaterial.color.set(season.trees.trunk);
+    leafMaterials.forEach((material, index) => {
+      material.color.set(season.trees.leaves[index] ?? season.trees.leaves[0]);
+    });
+
+    cloudMaterial.color.set(season.clouds.color);
+  }
+
+  applySeason(initialSeason);
 
   return {
     spawn,
@@ -159,6 +188,7 @@ export function createWorld(scene) {
     obstacles,
     heightAt: terrainHeightAt,
     riverDistance: (x, z) => Math.abs(x - riverCenterX(z)),
+    applySeason,
 
     update(elapsed, dt, camera) {
       // Vannet «puster» litt, og skyene driver sakte forbi.
@@ -169,23 +199,25 @@ export function createWorld(scene) {
       }
       if (camera) {
         sky.position.copy(camera.position);
-        sun.position.copy(camera.position).addScaledVector(SUN_DIRECTION, 640);
+        sunSprite.position.copy(camera.position).addScaledVector(sunDirection, 640);
       }
     },
   };
 }
 
 function buildLights(scene) {
-  const hemi = new THREE.HemisphereLight(0xe4f4ff, 0x5d7b47, 0.95);
+  const hemi = new THREE.HemisphereLight(0xffffff, 0x888888, 1);
   scene.add(hemi);
 
-  const sun = new THREE.DirectionalLight(0xfff4d8, 1.75);
-  sun.position.copy(SUN_DIRECTION).multiplyScalar(140);
+  const sun = new THREE.DirectionalLight(0xffffff, 1);
+  sun.position.set(60, 80, 45);
   scene.add(sun);
 
   const fill = new THREE.DirectionalLight(0xbcd9ff, 0.35);
   fill.position.set(-80, 50, -70);
   scene.add(fill);
+
+  return { hemi, sun, fill };
 }
 
 function buildSky(parent) {
@@ -196,8 +228,8 @@ function buildSky(parent) {
     depthTest: false,
     fog: false,
     uniforms: {
-      topColor: { value: SKY_TOP },
-      bottomColor: { value: SKY_BOTTOM },
+      topColor: { value: new THREE.Color(0xffffff) },
+      bottomColor: { value: new THREE.Color(0xffffff) },
     },
     vertexShader: /* glsl */ `
       varying vec3 vDir;
@@ -307,36 +339,7 @@ function buildTerrain(parent) {
     position.setY(i, terrainHeightAt(x, z));
   }
   geometry.computeVertexNormals();
-
-  // Farger per vertex: gress, sand ved vannkanten, fjell på bratte partier.
-  const normal = geometry.attributes.normal;
-  const colors = new Float32Array(position.count * 3);
-  const color = new THREE.Color();
-
-  for (let i = 0; i < position.count; i += 1) {
-    const x = position.getX(i);
-    const y = position.getY(i);
-    const z = position.getZ(i);
-    const normalY = normal.getY(i);
-
-    const patch = valueNoise(x * 0.09 + 11, z * 0.09 - 5);
-    color.copy(GRASS_A).lerp(GRASS_B, patch);
-    color.lerp(GRASS_DARK, smoothstep(0.15, 0.6, valueNoise(x * 0.03, z * 0.03 + 40)) * 0.35);
-
-    const shore = 1 - smoothstep(WATER_LEVEL + 0.5, WATER_LEVEL + 2.6, y);
-    color.lerp(SAND, shore * 0.8);
-
-    const steep = 1 - smoothstep(0.62, 0.88, normalY);
-    color.lerp(ROCK, Math.min(1, steep + smoothstep(13, 22, y)) * 0.75);
-
-    if (y < WATER_LEVEL) color.lerp(MUD, 0.55);
-
-    colors[i * 3] = color.r;
-    colors[i * 3 + 1] = color.g;
-    colors[i * 3 + 2] = color.b;
-  }
-
-  geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  geometry.setAttribute('color', new THREE.BufferAttribute(new Float32Array(position.count * 3), 3));
 
   const material = new THREE.MeshStandardMaterial({
     vertexColors: true,
@@ -351,16 +354,62 @@ function buildTerrain(parent) {
   return terrain;
 }
 
+/**
+ * Recomputes the terrain vertex colours from a seasonal palette: grass/snow,
+ * sand or ice at the shore, rock on steep or high ground, and mud underwater.
+ */
+function paintTerrain(geometry, palette) {
+  const position = geometry.attributes.position;
+  const normal = geometry.attributes.normal;
+  const colorAttribute = geometry.attributes.color;
+  if (!position || !normal || !colorAttribute) return;
+
+  const grassA = new THREE.Color(palette.grassA);
+  const grassB = new THREE.Color(palette.grassB);
+  const grassDark = new THREE.Color(palette.grassDark);
+  const sand = new THREE.Color(palette.sand);
+  const rock = new THREE.Color(palette.rock);
+  const mud = new THREE.Color(palette.mud);
+
+  const color = new THREE.Color();
+  const colors = colorAttribute.array;
+
+  for (let i = 0; i < position.count; i += 1) {
+    const x = position.getX(i);
+    const y = position.getY(i);
+    const z = position.getZ(i);
+    const normalY = normal.getY(i);
+
+    const patch = valueNoise(x * 0.09 + 11, z * 0.09 - 5);
+    color.copy(grassA).lerp(grassB, patch);
+    color.lerp(grassDark, smoothstep(0.15, 0.6, valueNoise(x * 0.03, z * 0.03 + 40)) * 0.35);
+
+    const shore = 1 - smoothstep(WATER_LEVEL + 0.5, WATER_LEVEL + 2.6, y);
+    color.lerp(sand, shore * 0.8);
+
+    const steep = 1 - smoothstep(0.62, 0.88, normalY);
+    color.lerp(rock, Math.min(1, steep + smoothstep(13, 22, y)) * 0.75);
+
+    if (y < WATER_LEVEL) color.lerp(mud, 0.55);
+
+    colors[i * 3] = color.r;
+    colors[i * 3 + 1] = color.g;
+    colors[i * 3 + 2] = color.b;
+  }
+
+  colorAttribute.needsUpdate = true;
+}
+
 function buildWater(parent) {
   const geometry = new THREE.PlaneGeometry(WORLD_SIZE + 2, WORLD_SIZE + 2);
   geometry.rotateX(-Math.PI / 2);
 
   const material = new THREE.MeshStandardMaterial({
-    color: 0x4a9fd0,
-    roughness: 0.22,
-    metalness: 0.15,
+    color: 0xffffff,
+    roughness: 0.25,
+    metalness: 0.1,
     transparent: true,
-    opacity: 0.84,
+    opacity: 0.85,
   });
 
   const water = new THREE.Mesh(geometry, material);
@@ -454,6 +503,9 @@ function buildTrees(parent, spawn, obstacles) {
     placed.push({ x, z });
     obstacles.push({ x, z, r: 1 * scale });
   }
+
+  // Shared materials, restyled by applySeason().
+  return { trunkMaterial, leafMaterials };
 }
 
 function buildRocks(parent, spawn, obstacles) {
@@ -529,5 +581,5 @@ function buildClouds(parent) {
     clouds.push(cloud);
   }
 
-  return clouds;
+  return { clouds, material };
 }
