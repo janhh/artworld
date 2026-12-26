@@ -405,6 +405,8 @@ function updateHud() {
   dom.hudTotal.textContent = String(total);
   dom.hudRemaining.textContent = found >= total ? 'Alle er funnet!' : `${total - found} igjen å finne`;
   dom.hudBarFill.style.width = `${total > 0 ? (found / total) * 100 : 0}%`;
+  // After 10/10 the menu restart starts a new season instead of a fresh round.
+  dom.btnRestart.textContent = found >= total ? 'Start ny sesong' : 'Start på nytt';
 }
 
 function updateProximity() {
