@@ -32,7 +32,7 @@
     "name": "Hånden med røde negler",
     "behavior": "static",
     "habitat": "land",
-    "description": "Hånd med fem rødlakkerte negler og et rosa hjerte på hver side, egnet som et flatt bakkemotiv.",
+    "description": "Hånd med fem rødlakkerte negler og et rosa hjerte på hver side.",
     "crop": { "x": 0.309, "y": 0.013, "width": 0.273, "height": 0.392 }
   },
   {
@@ -185,7 +185,7 @@
     "name": "Banban",
     "behavior": "static",
     "habitat": "land",
-    "description": "Rosa Banban med runde øyne, bredt smil og to høye, regnbuestripete horn, som et flatt bakkemotiv.",
+    "description": "Rosa Banban med runde øyne, bredt smil og to høye, regnbuestripete horn.",
     "crop": { "x": 0.07, "y": 0.06, "width": 0.72, "height": 0.78 }
   },
   {
