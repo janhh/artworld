@@ -51,10 +51,32 @@ function pickEntries(manifest, count, random) {
   return pool.slice(0, Math.min(count, pool.length));
 }
 
-function isSpotFree(x, z, world, placed, minSpacing) {
+// Characters stay in their habitat: "water" means the river/pond surface or its
+// shallow edge, while anything else (missing or unknown) counts as dry land.
+const WATER_EDGE_MARGIN = 0.55;
+const LAND_ABOVE_WATER = 1.2;
+const LAND_RIVER_CLEARANCE = 18;
+
+function habitatOf(entry) {
+  return entry?.habitat === 'water' ? 'water' : 'land';
+}
+
+function isHabitatValid(x, z, world, habitat) {
   const height = world.heightAt(x, z);
-  if (height < world.waterLevel + 1.2) return false;
-  if (Math.abs(x - riverCenterX(z)) < 18) return false;
+  if (habitat === 'water') {
+    return height <= world.waterLevel + WATER_EDGE_MARGIN;
+  }
+  return height >= world.waterLevel + LAND_ABOVE_WATER && Math.abs(x - riverCenterX(z)) >= LAND_RIVER_CLEARANCE;
+}
+
+/** Water characters ride the surface/edge; land characters stand on the terrain. */
+function groundHeightFor(x, z, world, habitat) {
+  const height = world.heightAt(x, z);
+  return habitat === 'water' ? Math.max(height, world.waterLevel) : height;
+}
+
+function isSpotFree(x, z, world, placed, minSpacing, habitat) {
+  if (!isHabitatValid(x, z, world, habitat)) return false;
   if (Math.hypot(x - world.spawn.x, z - world.spawn.z) < SPAWN_CLEAR_RADIUS) return false;
   if (Math.hypot(x, z) > PLACEMENT_RADIUS) return false;
   if (world.obstacles.some((o) => Math.hypot(o.x - x, o.z - z) < o.r + 4)) return false;
@@ -62,17 +84,28 @@ function isSpotFree(x, z, world, placed, minSpacing) {
   return true;
 }
 
+function sampleLandCandidate(random) {
+  const angle = random() * Math.PI * 2;
+  const radius = SPAWN_CLEAR_RADIUS + Math.sqrt(random()) * (PLACEMENT_RADIUS - SPAWN_CLEAR_RADIUS);
+  return { x: Math.cos(angle) * radius, z: Math.sin(angle) * radius };
+}
+
+function sampleWaterCandidate(random) {
+  // Follow the river centreline, then let the height check pick water or edge.
+  const z = (random() * 2 - 1) * PLACEMENT_RADIUS;
+  const center = riverCenterX(z);
+  return { x: center + (random() * 2 - 1) * 22, z };
+}
+
 function tryPlace(entries, world, random, minSpacing) {
   const placed = [];
   for (const entry of entries) {
+    const habitat = habitatOf(entry);
     let spot = null;
-    for (let attempt = 0; attempt < 900; attempt += 1) {
-      const angle = random() * Math.PI * 2;
-      const radius = SPAWN_CLEAR_RADIUS + Math.sqrt(random()) * (PLACEMENT_RADIUS - SPAWN_CLEAR_RADIUS);
-      const x = Math.cos(angle) * radius;
-      const z = Math.sin(angle) * radius;
-      if (isSpotFree(x, z, world, placed, minSpacing)) {
-        spot = { x, z, entry };
+    for (let attempt = 0; attempt < 1200; attempt += 1) {
+      const { x, z } = habitat === 'water' ? sampleWaterCandidate(random) : sampleLandCandidate(random);
+      if (isSpotFree(x, z, world, placed, minSpacing, habitat)) {
+        spot = { x, z, entry, habitat };
         break;
       }
     }
@@ -82,9 +115,46 @@ function tryPlace(entries, world, random, minSpacing) {
   return placed;
 }
 
+/** Last-resort placement that still respects the habitat. */
+function findFallbackSpot(entry, world, placed) {
+  const habitat = habitatOf(entry);
+
+  if (habitat === 'water') {
+    for (let z = -PLACEMENT_RADIUS; z <= PLACEMENT_RADIUS; z += 4) {
+      for (const offset of [0, 5, -5, 10, -10, 15, -15, 20, -20]) {
+        const x = riverCenterX(z) + offset;
+        if (isSpotFree(x, z, world, placed, MIN_ALLOWED_SPACING, habitat)) {
+          return { x, z, entry, habitat };
+        }
+      }
+    }
+    for (let z = -PLACEMENT_RADIUS; z <= PLACEMENT_RADIUS; z += 2) {
+      for (let offset = -24; offset <= 24; offset += 2) {
+        const x = riverCenterX(z) + offset;
+        if (isSpotFree(x, z, world, placed, 0, habitat)) {
+          return { x, z, entry, habitat };
+        }
+      }
+    }
+    return null;
+  }
+
+  for (let radius = 40; radius <= PLACEMENT_RADIUS; radius += 4) {
+    for (let i = 0; i < 24; i += 1) {
+      const angle = (i / 24) * Math.PI * 2;
+      const x = Math.cos(angle) * radius;
+      const z = Math.sin(angle) * radius;
+      if (isSpotFree(x, z, world, placed, MIN_ALLOWED_SPACING, habitat)) {
+        return { x, z, entry, habitat };
+      }
+    }
+  }
+  return null;
+}
+
 /**
- * Plasserer karakterene tilfeldig, men med god avstand, slik at spilleren må
- * lete. Prøver først med stor avstand og slakker kravet gradvis ved behov.
+ * Places the characters randomly with good spacing, each inside its habitat.
+ * Tries a large spacing first and relaxes it gradually if needed.
  */
 function placeCharacters(entries, world, random) {
   let spacing = START_SPACING;
@@ -94,15 +164,20 @@ function placeCharacters(entries, world, random) {
     spacing *= 0.9;
   }
 
-  // Nødløsning: fordel dem på en ring og bruk første ledige punkt.
-  return entries.map((entry, index) => {
-    const angle = (index / entries.length) * Math.PI * 2;
-    for (let radius = 60; radius <= PLACEMENT_RADIUS; radius += 4) {
-      const x = Math.cos(angle) * radius;
-      const z = Math.sin(angle) * radius;
-      if (isSpotFree(x, z, world, [], MIN_ALLOWED_SPACING)) return { x, z, entry };
-    }
-    return { x: world.spawn.x + 20, z: world.spawn.z + 20, entry };
+  // Fallback: place one by one in the right habitat, honouring spacing if possible.
+  const placed = [];
+  return entries.map((entry) => {
+    const habitat = habitatOf(entry);
+    const spot =
+      findFallbackSpot(entry, world, placed) ??
+      findFallbackSpot(entry, world, []) ?? {
+        x: habitat === 'water' ? riverCenterX(world.spawn.z) : world.spawn.x + 20,
+        z: world.spawn.z,
+        entry,
+        habitat,
+      };
+    placed.push(spot);
+    return spot;
   });
 }
 
@@ -327,6 +402,7 @@ export async function createCharacterField(scene, world, manifest, seed = 1) {
 
   entries.forEach((entry, index) => {
     const spot = spots[index];
+    const habitat = spot.habitat ?? habitatOf(entry);
     const texture = loadedTextures[index];
     const height = cardHeightFor(entry);
     // The crop decides the card shape, not the full original image.
@@ -335,7 +411,7 @@ export async function createCharacterField(scene, world, manifest, seed = 1) {
 
     const entityGroup = new THREE.Group();
     entityGroup.name = `character-${entry.id}`;
-    entityGroup.position.set(spot.x, world.heightAt(spot.x, spot.z), spot.z);
+    entityGroup.position.set(spot.x, groundHeightFor(spot.x, spot.z, world, habitat), spot.z);
 
     const shadow = new THREE.Mesh(shadowGeometry, shadowMaterial);
     shadow.scale.set(width * 0.55, 1, width * 0.36);
@@ -385,6 +461,7 @@ export async function createCharacterField(scene, world, manifest, seed = 1) {
       indicatorPop: 0,
       height,
       width,
+      habitat,
       home: new THREE.Vector3(spot.x, entityGroup.position.y, spot.z),
       target: new THREE.Vector3(spot.x, entityGroup.position.y, spot.z),
       behavior: roaming ? 'roaming' : 'static',
@@ -402,15 +479,20 @@ export async function createCharacterField(scene, world, manifest, seed = 1) {
   const entityRandoms = entries.map((_entry, index) => mulberry32((seed ^ Math.imul(index + 1, 2654435761)) >>> 0));
 
   function chooseWanderTarget(entity, entityRandom) {
-    for (let attempt = 0; attempt < 24; attempt += 1) {
+    for (let attempt = 0; attempt < 32; attempt += 1) {
       const angle = entityRandom() * Math.PI * 2;
       const radius = 3 + entityRandom() * entity.roamRadius;
       const x = entity.home.x + Math.cos(angle) * radius;
       const z = entity.home.z + Math.sin(angle) * radius;
       const height = world.heightAt(x, z);
 
-      if (height < world.waterLevel + 0.9) continue;
-      if (Math.abs(x - riverCenterX(z)) < 12) continue;
+      // Water roamers stay on the water/edge; land roamers stay on dry ground.
+      if (entity.habitat === 'water') {
+        if (height > world.waterLevel + WATER_EDGE_MARGIN) continue;
+      } else {
+        if (height < world.waterLevel + 0.9) continue;
+        if (Math.abs(x - riverCenterX(z)) < 12) continue;
+      }
       if (Math.hypot(x - world.spawn.x, z - world.spawn.z) < 10) continue;
       if (world.obstacles.some((o) => Math.hypot(o.x - x, o.z - z) < o.r + 2.5)) continue;
       if (
@@ -422,7 +504,7 @@ export async function createCharacterField(scene, world, manifest, seed = 1) {
         continue;
       }
 
-      entity.target.set(x, height, z);
+      entity.target.set(x, groundHeightFor(x, z, world, entity.habitat), z);
       entity.wanderTimer = 5 + entityRandom() * 7;
       return;
     }
@@ -444,9 +526,22 @@ export async function createCharacterField(scene, world, manifest, seed = 1) {
           const step = Math.min(entity.speed * dt, distance);
           const nx = entity.group.position.x + (dx / distance) * step;
           const nz = entity.group.position.z + (dz / distance) * step;
-          entity.group.position.x = nx;
-          entity.group.position.z = nz;
-          entity.group.position.y = world.heightAt(nx, nz);
+          const nextHeight = world.heightAt(nx, nz);
+
+          // Do not let roamers step out of their habitat, even if a target is
+          // valid but the straight path crosses the shoreline.
+          const insideHabitat =
+            entity.habitat === 'water'
+              ? nextHeight <= world.waterLevel + WATER_EDGE_MARGIN
+              : nextHeight >= world.waterLevel + 0.9;
+
+          if (!insideHabitat) {
+            entity.wanderTimer = 0; // pick a new target on the next frame
+          } else {
+            entity.group.position.x = nx;
+            entity.group.position.z = nz;
+            entity.group.position.y = groundHeightFor(nx, nz, world, entity.habitat);
+          }
         }
       }
 
