@@ -10,7 +10,8 @@ const EYE_HEIGHT = 1.7;
 const PLAYER_RADIUS = 0.7;
 const MOUSE_SENSITIVITY = 0.0023;
 const TOUCH_SENSITIVITY = 0.0045;
-const LOOK_JOY_SPEED = 2.1; // radians per second at full tilt
+// 25% below the previous 2.1, so the touch look stick feels less twitchy.
+const LOOK_JOY_SPEED = 1.575; // radians per second at full tilt
 
 const MOVE_KEYS = new Set([
   'KeyW',
