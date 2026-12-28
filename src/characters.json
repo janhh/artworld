@@ -78,7 +78,33 @@
     "behavior": "roaming",
     "habitat": "land",
     "description": "Svært stor, rund kylling med rød kam, grønn dusk, korte bein og et lite nebb.",
-    "crop": { "x": 0.445, "y": 0.085, "width": 0.415, "height": 0.765 }
+    "crop": { "x": 0.445, "y": 0.085, "width": 0.415, "height": 0.765 },
+    "model": {
+      "version": 1,
+      "parts": [
+        { "type": "sphere", "color": "#f3ead2", "position": [0, 1.35, 0], "scale": [0.95, 1.05, 0.78] },
+        { "type": "sphere", "color": "#e6d9b4", "position": [-0.82, 1.25, 0.05], "scale": [0.2, 0.5, 0.36], "rotation": [0, 0, 0.25] },
+        { "type": "sphere", "color": "#e6d9b4", "position": [0.82, 1.25, 0.05], "scale": [0.2, 0.5, 0.36], "rotation": [0, 0, -0.25] },
+        { "type": "sphere", "color": "#fbf8ef", "position": [-0.34, 1.65, 0.58], "scale": [0.24, 0.3, 0.1] },
+        { "type": "sphere", "color": "#fbf8ef", "position": [0.34, 1.65, 0.58], "scale": [0.24, 0.3, 0.1] },
+        { "type": "sphere", "color": "#2f2b26", "position": [-0.34, 1.65, 0.68], "scale": [0.14, 0.19, 0.06] },
+        { "type": "sphere", "color": "#2f2b26", "position": [0.34, 1.65, 0.68], "scale": [0.14, 0.19, 0.06] },
+        { "type": "cone", "color": "#d7a35d", "position": [0, 1.43, 0.73], "scale": [0.11, 0.2, 0.07], "rotation": [1.5708, 0, 0] },
+        { "type": "cone", "color": "#d1665a", "position": [-0.42, 2.35, 0.02], "scale": [0.12, 0.28, 0.09], "rotation": [0, 0, 0.35] },
+        { "type": "cone", "color": "#d1665a", "position": [-0.24, 2.44, 0.03], "scale": [0.14, 0.32, 0.1], "rotation": [0, 0, 0.12] },
+        { "type": "cone", "color": "#d1665a", "position": [-0.06, 2.46, 0.02], "scale": [0.12, 0.26, 0.09], "rotation": [0, 0, -0.1] },
+        { "type": "sphere", "color": "#5f8b4f", "position": [0.26, 2.38, 0.02], "scale": [0.14, 0.24, 0.08], "rotation": [0, 0, -0.5] },
+        { "type": "sphere", "color": "#5f8b4f", "position": [0.44, 2.3, 0], "scale": [0.19, 0.1, 0.07], "rotation": [0, 0, -0.7] },
+        { "type": "cylinder", "color": "#b07a35", "position": [-0.26, 0.17, 0.12], "scale": [0.045, 0.34, 0.045] },
+        { "type": "cylinder", "color": "#b07a35", "position": [0.26, 0.17, 0.12], "scale": [0.045, 0.34, 0.045] },
+        { "type": "box", "color": "#b07a35", "position": [-0.26, 0.03, 0.24], "scale": [0.06, 0.03, 0.28] },
+        { "type": "box", "color": "#b07a35", "position": [-0.34, 0.03, 0.17], "scale": [0.045, 0.03, 0.2], "rotation": [0, 0.5, 0] },
+        { "type": "box", "color": "#b07a35", "position": [-0.18, 0.03, 0.17], "scale": [0.045, 0.03, 0.2], "rotation": [0, -0.5, 0] },
+        { "type": "box", "color": "#b07a35", "position": [0.26, 0.03, 0.24], "scale": [0.06, 0.03, 0.28] },
+        { "type": "box", "color": "#b07a35", "position": [0.18, 0.03, 0.17], "scale": [0.045, 0.03, 0.2], "rotation": [0, 0.5, 0] },
+        { "type": "box", "color": "#b07a35", "position": [0.34, 0.03, 0.17], "scale": [0.045, 0.03, 0.2], "rotation": [0, -0.5, 0] }
+      ]
+    }
   },
   {
     "id": "tiny-unicorn-cat",

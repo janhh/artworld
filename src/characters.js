@@ -1,13 +1,16 @@
 // characters.js – karakterer fra manifestet: utvalg, plassering, oppførsel og nærhet.
 //
-// Each drawing becomes a card billboard that stands on the terrain and always
-// faces the camera (classic DOOM feel). The card uses the `crop` region from the
-// manifest, while the proximity window shows the full original drawing. Some
-// stand still, others slowly roam around their home spot. Once a character is
-// found, a green check mark floats above its card.
+// Each drawing becomes a character on the terrain. By default it is a card
+// billboard that always faces the camera (classic DOOM feel) using the `crop`
+// region from the manifest; an opt-in reviewed `model` recipe renders a real
+// primitive mesh that can be viewed from all sides. The proximity window
+// always shows the full original drawing. Some stand still, others slowly
+// roam around their home spot. Once a character is found, a green check mark
+// floats above it.
 
 import * as THREE from 'three';
 import { mulberry32, riverCenterX } from './world.js';
+import { buildCharacterModel } from './character-models.js';
 
 export const CHARACTER_PICK_COUNT = 10;
 export const NEAR_RADIUS = 16; // the window opens, and the character counts as found
@@ -398,55 +401,79 @@ export async function createCharacterField(scene, world, manifest, seed = 1) {
   });
 
   const materials = [rimMaterial, frameMaterial, shadowMaterial, checkMaterial];
+  const modelDisposers = [];
   const entities = [];
 
   entries.forEach((entry, index) => {
     const spot = spots[index];
     const habitat = spot.habitat ?? habitatOf(entry);
     const texture = loadedTextures[index];
-    const height = cardHeightFor(entry);
+    const cardHeight = cardHeightFor(entry);
     // The crop decides the card shape, not the full original image.
     const aspect = texture?.image ? texture.image.width / texture.image.height : 1.25;
-    const width = height * THREE.MathUtils.clamp(aspect, 0.25, 2.2);
+    const cardWidth = cardHeight * THREE.MathUtils.clamp(aspect, 0.25, 2.2);
+
+    // Opt-in reviewed model. Any problem falls back to the framed crop card.
+    let model = null;
+    if (entry.model) {
+      try {
+        model = buildCharacterModel(entry.model, { height: cardHeight });
+      } catch {
+        model = null;
+      }
+    }
 
     const entityGroup = new THREE.Group();
     entityGroup.name = `character-${entry.id}`;
     entityGroup.position.set(spot.x, groundHeightFor(spot.x, spot.z, world, habitat), spot.z);
 
+    // Pivot carries the bob/wobble. Cards also rotate it toward the camera;
+    // model entries keep their own yaw so they can be seen from all sides.
+    const pivot = new THREE.Group();
+
+    let entityHeight = cardHeight;
+    let entityWidth = cardWidth;
+
+    if (model) {
+      entityHeight = model.size.y;
+      entityWidth = Math.max(0.5, model.size.x);
+      pivot.add(model.group);
+      modelDisposers.push(model.dispose);
+    } else {
+      const rim = new THREE.Mesh(new THREE.PlaneGeometry(cardWidth + 0.5, cardHeight + 0.5), rimMaterial);
+      rim.position.set(0, cardHeight / 2 + 0.18, -0.015);
+
+      const frame = new THREE.Mesh(new THREE.PlaneGeometry(cardWidth + 0.3, cardHeight + 0.3), frameMaterial);
+      frame.position.y = cardHeight / 2 + 0.18;
+
+      const faceMaterial = new THREE.MeshBasicMaterial({
+        map: texture || null,
+        color: texture ? 0xffffff : 0xb9c6c9,
+        side: THREE.DoubleSide,
+        toneMapped: false,
+      });
+      const face = new THREE.Mesh(new THREE.PlaneGeometry(cardWidth, cardHeight), faceMaterial);
+      face.position.set(0, cardHeight / 2 + 0.18, 0.02);
+
+      pivot.add(rim, frame, face);
+      materials.push(faceMaterial);
+    }
+
+    // Green check mark floating above the character once it is found.
+    const indicator = new THREE.Sprite(checkMaterial);
+    const indicatorBaseScale = 1 + entityHeight * 0.06;
+    indicator.scale.setScalar(indicatorBaseScale);
+    indicator.position.set(0, entityHeight + 0.95, 0);
+    indicator.visible = false;
+    pivot.add(indicator);
+
     const shadow = new THREE.Mesh(shadowGeometry, shadowMaterial);
-    shadow.scale.set(width * 0.55, 1, width * 0.36);
+    shadow.scale.set(entityWidth * 0.55, 1, entityWidth * 0.36);
     shadow.position.y = 0.04;
     entityGroup.add(shadow);
 
-    // Pivot roteres mot kameraet hver frame (billboard rundt Y-aksen).
-    const pivot = new THREE.Group();
-
-    const rim = new THREE.Mesh(new THREE.PlaneGeometry(width + 0.5, height + 0.5), rimMaterial);
-    rim.position.set(0, height / 2 + 0.18, -0.015);
-
-    const frame = new THREE.Mesh(new THREE.PlaneGeometry(width + 0.3, height + 0.3), frameMaterial);
-    frame.position.y = height / 2 + 0.18;
-
-    const faceMaterial = new THREE.MeshBasicMaterial({
-      map: texture || null,
-      color: texture ? 0xffffff : 0xb9c6c9,
-      side: THREE.DoubleSide,
-      toneMapped: false,
-    });
-    const face = new THREE.Mesh(new THREE.PlaneGeometry(width, height), faceMaterial);
-    face.position.set(0, height / 2 + 0.18, 0.02);
-
-    // Green check mark floating above the card once the character is found.
-    const indicator = new THREE.Sprite(checkMaterial);
-    const indicatorBaseScale = 1 + height * 0.06;
-    indicator.scale.setScalar(indicatorBaseScale);
-    indicator.position.set(0, height + 0.95, 0);
-    indicator.visible = false;
-
-    pivot.add(rim, frame, face, indicator);
     entityGroup.add(pivot);
     group.add(entityGroup);
-    materials.push(faceMaterial);
 
     const unit = seededUnit(entry.id);
     const roaming = entry.behavior === 'roaming';
@@ -459,9 +486,11 @@ export async function createCharacterField(scene, world, manifest, seed = 1) {
       indicator,
       indicatorBaseScale,
       indicatorPop: 0,
-      height,
-      width,
+      height: entityHeight,
+      width: entityWidth,
       habitat,
+      isModel: Boolean(model),
+      desiredYaw: 0,
       home: new THREE.Vector3(spot.x, entityGroup.position.y, spot.z),
       target: new THREE.Vector3(spot.x, entityGroup.position.y, spot.z),
       behavior: roaming ? 'roaming' : 'static',
@@ -470,7 +499,7 @@ export async function createCharacterField(scene, world, manifest, seed = 1) {
       wanderTimer: 1 + unit * 4,
       phase: unit * Math.PI * 2,
       bob: roaming ? 0.13 : 0.055,
-      radius: THREE.MathUtils.clamp(width * 0.4, 1, 2.4),
+      radius: THREE.MathUtils.clamp(entityWidth * 0.4, 1, 2.4),
       discovered: false,
     });
   });
@@ -549,11 +578,25 @@ export async function createCharacterField(scene, world, manifest, seed = 1) {
       entity.pivot.position.y = Math.sin(elapsed * bobSpeed + entity.phase) * entity.bob;
       entity.pivot.rotation.z = Math.sin(elapsed * 0.8 + entity.phase) * 0.012;
 
-      // Billboarding rundt Y-aksen (alltid synlig for kameraet).
-      entity.pivot.rotation.y = Math.atan2(
-        camera.position.x - entity.group.position.x,
-        camera.position.z - entity.group.position.z,
-      );
+      // Cards billboard toward the camera around Y. Models keep their own yaw:
+      // roamers turn toward their travel direction, static models stay put.
+      if (entity.isModel) {
+        if (entity.behavior === 'roaming') {
+          const dx = entity.target.x - entity.group.position.x;
+          const dz = entity.target.z - entity.group.position.z;
+          if (Math.hypot(dx, dz) > 0.35) entity.desiredYaw = Math.atan2(dx, dz);
+        }
+        const twoPi = Math.PI * 2;
+        let delta = (entity.desiredYaw - entity.pivot.rotation.y + Math.PI) % twoPi;
+        if (delta < 0) delta += twoPi;
+        delta -= Math.PI;
+        entity.pivot.rotation.y += delta * Math.min(1, dt * 4);
+      } else {
+        entity.pivot.rotation.y = Math.atan2(
+          camera.position.x - entity.group.position.x,
+          camera.position.z - entity.group.position.z,
+        );
+      }
 
       // The check mark pops in and then stays above the character.
       if (entity.indicator.visible) {
@@ -622,8 +665,12 @@ export async function createCharacterField(scene, world, manifest, seed = 1) {
 
   function dispose() {
     group.removeFromParent();
+    for (const disposeModel of modelDisposers) disposeModel();
     group.traverse((object) => {
-      if (object.isMesh) object.geometry?.dispose();
+      // Unit geometries are shared between models and must not be disposed here.
+      if (object.isMesh && !object.geometry?.userData?.sharedGeometry) {
+        object.geometry?.dispose();
+      }
     });
     for (const material of materials) material.dispose();
     shadowGeometry.dispose();
