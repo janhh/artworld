@@ -202,7 +202,16 @@ async function run() {
   }), cards.map((c) => c.querySelector('.model-status').dataset.status).join(','));
   check('statusBadgesMatchRecipes', statusOf('rainbow-unicorn').dataset.status === 'valid' && statusOf('rainbow-unicorn').textContent.includes('gyldig') && statusOf('giant-chick').dataset.status === 'valid' && statusOf('rainbow-cat').dataset.status === 'missing' && statusOf('rainbow-cat').textContent.includes('mangler'), 'recipes');
   const summary = doc.getElementById('model-summary');
-  check('statusSummaryVisibleBeforeExpansion', summary && !summary.hidden && summary.textContent.includes('2 med gyldig 3D-modell') && summary.textContent.includes('35 uten 3D-modell') && summary.textContent.includes('0 med ugyldig oppskrift'), summary ? summary.textContent : 'missing');
+  // Derive the expected summary from the manifest so content batches do not
+  // require editing brittle numeric counts in this test.
+  const looksValid = (m) => m && m.version === 1 && Array.isArray(m.parts) &&
+    m.parts.length > 0 && m.parts.length <= 40 &&
+    m.parts.every((p) => p && ['sphere', 'box', 'cylinder', 'cone'].includes(p.type) &&
+      typeof p.color === 'string' && /^#[0-9a-fA-F]{6}$/.test(p.color));
+  const validCount = manifest.filter((e) => looksValid(e.model)).length;
+  const invalidCount = manifest.filter((e) => e.model && !looksValid(e.model)).length;
+  const missingCount = manifest.filter((e) => !e.model).length;
+  check('statusSummaryVisibleBeforeExpansion', summary && !summary.hidden && summary.textContent.includes(validCount + ' med gyldig 3D-modell') && summary.textContent.includes(missingCount + ' uten 3D-modell') && summary.textContent.includes(invalidCount + ' med ugyldig oppskrift'), summary ? summary.textContent : 'missing');
   check('statusBeforeExpansionNoOpenPanels', doc.querySelectorAll('details[open]').length === 0, doc.querySelectorAll('details[open]').length);
 
   // Lazy activation: a realistic 700 px viewport paints only nearby cards.
