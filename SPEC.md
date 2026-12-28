@@ -38,7 +38,10 @@ Begrepet «karakter» brukes bredt (både skapninger og landemerker/bygg).
 - Ingen backend eller krav om server-side prosessering ved kjøring.
 - Skal laste uten konsollfeil når den åpnes via lokal HTTP-server eller GitHub Pages.
 
-## 7. MVP (Første leveranse)
+## 7. MVP (levert)
+
+**Første leveranse er gjennomført.** Listen under er historikk og beskriver MVP-omfanget, ikke en aktiv backlog.
+
 1. Grunnscene med terreng, bekk, himmel, sol og WASD + muse-look.
 2. Minimum 2–3 karakterer/entiteter som har ulik oppførsel (f.eks. én statisk festning og én bevegelig/roaming figur).
 3. Fungerende nærhetsvindu (~1/4 skjerm på desktop) som åpnes og lukkes basert på avstand.
@@ -48,7 +51,8 @@ Begrepet «karakter» brukes bredt (både skapninger og landemerker/bygg).
 7. Ved nytt spill velges 10 karakterer tilfeldig fra karakter-biblioteket, det blir oppgave for spiller å finne alle 10.
 8. Når alle 10 karakterer er funnet vises det en tekst på skjermen; f.eks. "Gratulerer, du har funnet alle karakterene. Trykk start på nytt for å oppdage nye karakterer.". Spiller kan da velge mellom "start på nytt" og "fortsett".
 
-## 8. Ikke med i v1 (bevisst utsatt)
+## 8. Bevisste avgrensninger
+
 - Flerspiller, avansert fysikkmotor eller kampsystem.
 - Automatisk bilde-til-mesh-skulpturering som krever tunge eksterne API-er under bygg.
 - Kompleks lydmiks (enkel valgfri stemningslyd kan komme senere).
