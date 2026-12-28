@@ -1,0 +1,30 @@
+{
+  "factory_version": "0.1.2",
+  "files": [
+    ".factory/.gitignore",
+    ".factory/FACTORY.md",
+    ".factory/README.md",
+    ".factory/config.json",
+    ".factory/tools/factory.py",
+    ".factory/tools/sw_factory/__init__.py",
+    ".factory/tools/sw_factory/__main__.py",
+    ".factory/tools/sw_factory/cli.py",
+    ".factory/tools/sw_factory/dashboard.py",
+    ".factory/tools/sw_factory/state.py",
+    ".factory/tools/sw_factory/static/dashboard.js",
+    ".factory/tools/sw_factory/static/index.html",
+    ".factory/tools/sw_factory/static/styles.css",
+    ".opencode/agents/builder.md",
+    ".opencode/agents/factory.md",
+    ".opencode/agents/planner.md",
+    ".opencode/agents/reviewer.md",
+    ".opencode/commands/factory/approve.md",
+    ".opencode/commands/factory/new.md",
+    ".opencode/commands/factory/resume.md",
+    ".opencode/commands/factory/revise.md",
+    ".opencode/commands/factory/status.md",
+    ".opencode/opencode.json"
+  ],
+  "schema_version": 1,
+  "updated_at": "2026-12-28T09:58:22Z"
+}
