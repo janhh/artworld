@@ -40,6 +40,14 @@ Lager en midlertidig nettside under ${PREVIEW_ROOT}/ som viser:
 Siden serveres lokalt på en ledig 127.0.0.1-port. Ctrl+C stopper serveren og
 sletter forhåndsvisningen. --keep beholder mappen etter avslutning.
 
+I utsnittspanelet kan du endre x, y, width og height for å teste nye
+crop-verdier. Gyldige verdier tegner utsnittet på nytt og oppdaterer
+metadataen med en gang. Ugyldige verdier gir en feilmelding, og det siste
+gyldige utsnittet blir stående. Nullstill setter alle fire tilbake til
+verdiene fra src/characters.json. Kopier crop som JSON legger de gyldige
+verdiene på utklippstavlen som et objekt du kan lime inn i manifestet.
+Endringene lagres ikke; oppdater manifestet manuelt når du er fornøyd.
+
 Eksempel:
   node scripts/preview-character.mjs giant-chick
   node scripts/preview-character.mjs rainbow-cat --keep`);
@@ -137,12 +145,19 @@ function buildPage(entry, pngName) {
   const cropText = ['x', 'y', 'width', 'height']
     .map((key) => `${key}: ${Number(crop[key]).toFixed(4)}`)
     .join(' · ');
+  const cropDefaults = { x: 0, y: 0, width: 1, height: 1 };
+  for (const key of ['x', 'y', 'width', 'height']) {
+    if (Number.isFinite(Number(crop[key]))) cropDefaults[key] = Number(crop[key]);
+  }
+  const cropInput = (key) =>
+    `<label>${key}<input id="crop-${key}" name="${key}" type="number" step="0.001" inputmode="decimal" value="${escapeHtml(String(cropDefaults[key]))}" /></label>`;
 
   return `<!doctype html>
 <html lang="nb">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="icon" href="data:," />
   <title>ArtWorld-visning – ${name}</title>
   <style>
     :root { color-scheme: light; --ink: #24382f; --muted: #5d6f65; --line: #d8e3da; --card: #fffdf6; }
@@ -165,6 +180,16 @@ function buildPage(entry, pngName) {
     .controls { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
     .controls button { border: 1px solid var(--line); background: #fff; color: var(--ink); border-radius: 999px; padding: 6px 14px; font: inherit; font-size: 0.9rem; cursor: pointer; }
     .controls button:hover { background: #eef4ea; }
+    .crop-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); gap: 8px; margin-top: 14px; align-items: end; }
+    .crop-form label { display: flex; flex-direction: column; gap: 4px; min-width: 0; color: var(--muted); font-size: 0.8rem; }
+    .crop-form input { width: 100%; min-width: 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: #fff; color: var(--ink); font: inherit; font-size: 0.95rem; }
+    .crop-form button { border: 1px solid var(--line); background: #fff; color: var(--ink); border-radius: 999px; padding: 6px 14px; font: inherit; font-size: 0.9rem; cursor: pointer; }
+    .crop-form button:hover { background: #eef4ea; }
+    .crop-actions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; }
+    .crop-error { margin: 10px 0 0; color: #a12f1f; font-size: 0.9rem; }
+    .crop-error[hidden] { display: none; }
+    .crop-status { margin: 8px 0 0; color: var(--ink); font-size: 0.9rem; overflow-wrap: anywhere; }
+    .crop-status:empty { display: none; }
     .empty { display: grid; place-items: center; padding: 24px; text-align: center; color: var(--muted); }
     .hidden { display: none !important; }
     code { background: #eef4ea; border-radius: 4px; padding: 1px 5px; }
@@ -183,9 +208,22 @@ function buildPage(entry, pngName) {
       <p class="note" id="original-meta">${escapeHtml(entry.file)}</p>
     </section>
     <section class="panel">
-      <h2>Utsnitt fra manifestet</h2>
+      <h2>Utsnitt (forhåndsvisning)</h2>
       <div class="frame"><canvas id="crop"></canvas></div>
       <p class="note" id="crop-meta">${cropText}</p>
+      <form class="crop-form" id="crop-form" novalidate>
+        ${cropInput('x')}
+        ${cropInput('y')}
+        ${cropInput('width')}
+        ${cropInput('height')}
+        <div class="crop-actions">
+          <button type="button" id="crop-reset">Nullstill</button>
+          <button type="button" id="crop-copy">Kopier crop som JSON</button>
+        </div>
+      </form>
+      <p class="crop-error" id="crop-error" role="alert" hidden></p>
+      <p class="crop-status" id="crop-status" role="status" aria-live="polite"></p>
+      <p class="note">Standardverdiene er hentet fra <code>src/characters.json</code>. Endringer her gjelder bare denne forhåndsvisningen – oppdater manifestet manuelt når du er fornøyd.</p>
     </section>
     <section class="panel">
       <h2>3D-modell</h2>
@@ -211,6 +249,30 @@ function buildPage(entry, pngName) {
     const entry = ${entryJson};
     const cropCanvas = document.getElementById('crop');
     const cropMeta = document.getElementById('crop-meta');
+    const cropError = document.getElementById('crop-error');
+    const cropReset = document.getElementById('crop-reset');
+    const cropCopy = document.getElementById('crop-copy');
+    const cropStatus = document.getElementById('crop-status');
+    const cropInputs = {
+      x: document.getElementById('crop-x'),
+      y: document.getElementById('crop-y'),
+      width: document.getElementById('crop-width'),
+      height: document.getElementById('crop-height'),
+    };
+    const CROP_KEYS = ['x', 'y', 'width', 'height'];
+    const EPSILON = 1e-6;
+
+    // Immutable generation-time defaults. Reset must never use edited state.
+    const originalCrop = (() => {
+      const base = { x: 0, y: 0, width: 1, height: 1 };
+      const source = entry.crop && typeof entry.crop === 'object' ? entry.crop : {};
+      for (const key of CROP_KEYS) {
+        if (Number.isFinite(Number(source[key]))) base[key] = Number(source[key]);
+      }
+      return Object.freeze(base);
+    })();
+    let currentCrop = { ...originalCrop };
+    let sourceReady = false;
 
     // Same normalized -> pixel mapping as src/characters.js.
     function cropToPixels(crop, imageWidth, imageHeight) {
@@ -230,10 +292,10 @@ function buildPage(entry, pngName) {
       };
     }
 
-    const source = new Image();
-    source.decoding = 'async';
-    source.onload = () => {
-      const region = cropToPixels(entry.crop, source.naturalWidth, source.naturalHeight);
+    function renderCrop(crop) {
+      // Keep the last valid rendering while the source is still loading or input is invalid.
+      if (!sourceReady) return;
+      const region = cropToPixels(crop, source.naturalWidth, source.naturalHeight);
       const maxSize = 900;
       const scale = Math.min(1, maxSize / Math.max(region.width, region.height));
       cropCanvas.width = Math.max(1, Math.round(region.width * scale));
@@ -243,21 +305,145 @@ function buildPage(entry, pngName) {
         cropMeta.textContent = '2D-canvas er ikke tilgjengelig i denne nettleseren.';
         return;
       }
+      context.clearRect(0, 0, cropCanvas.width, cropCanvas.height);
       context.drawImage(
         source,
         region.x, region.y, region.width, region.height,
         0, 0, cropCanvas.width, cropCanvas.height,
       );
       cropMeta.textContent =
-        'Normalisert: ' + ['x', 'y', 'width', 'height']
-          .map((key) => key + '=' + Number(entry.crop?.[key]).toFixed(4)).join(', ') +
+        'Normalisert: ' + CROP_KEYS.map((key) => key + '=' + Number(crop[key]).toFixed(4)).join(', ') +
         ' · kilde: ' + region.width + '×' + region.height + ' px' +
         ' · visning: ' + cropCanvas.width + '×' + cropCanvas.height + ' px';
+    }
+
+    function setInputs(crop) {
+      for (const key of CROP_KEYS) cropInputs[key].value = String(Number(crop[key]));
+    }
+
+    function showError(message) {
+      cropError.textContent = message;
+      cropError.hidden = false;
+    }
+
+    function clearError() {
+      cropError.textContent = '';
+      cropError.hidden = true;
+    }
+
+    function setStatus(message) {
+      cropStatus.textContent = message;
+    }
+
+    // Copy the parsed crop as a JSON object that can replace the manifest value.
+    function cropAsJson(crop) {
+      return JSON.stringify({ x: crop.x, y: crop.y, width: crop.width, height: crop.height });
+    }
+
+    // Fallback for browsers without the async Clipboard API (or when it is denied).
+    function legacyCopy(text) {
+      try {
+        const area = document.createElement('textarea');
+        area.value = text;
+        area.setAttribute('readonly', '');
+        area.style.position = 'fixed';
+        area.style.top = '-1000px';
+        area.style.opacity = '0';
+        document.body.appendChild(area);
+        area.select();
+        area.setSelectionRange(0, area.value.length);
+        const copied = document.execCommand('copy');
+        document.body.removeChild(area);
+        return copied;
+      } catch {
+        return false;
+      }
+    }
+
+    function copyWithFallback(text) {
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        return navigator.clipboard.writeText(text).then(
+          () => true,
+          () => legacyCopy(text),
+        );
+      }
+      return Promise.resolve(legacyCopy(text));
+    }
+
+    // Mirrors the crop rules in scripts/validate-characters.mjs.
+    function parseCropInputs() {
+      const values = {};
+      for (const key of CROP_KEYS) {
+        const raw = cropInputs[key].value.trim();
+        if (raw === '') return { error: 'Alle fire verdiene må fylles ut.' };
+        const value = Number(raw);
+        if (!Number.isFinite(value)) return { error: '"' + key + '" må være et endelig tall.' };
+        values[key] = value;
+      }
+      if (values.x < 0 || values.y < 0 || values.width <= 0 || values.height <= 0) {
+        return { error: 'x/y må være ≥ 0 og width/height må være > 0.' };
+      }
+      if (values.x + values.width > 1 + EPSILON || values.y + values.height > 1 + EPSILON) {
+        return { error: 'Utsnittet må ligge innenfor [0,1].' };
+      }
+      return { crop: values };
+    }
+
+    function applyInputs() {
+      setStatus('');
+      const parsed = parseCropInputs();
+      if (parsed.error) {
+        // Leave the last valid canvas and metadata untouched.
+        showError(parsed.error);
+        return;
+      }
+      currentCrop = parsed.crop;
+      clearError();
+      renderCrop(currentCrop);
+    }
+
+    const source = new Image();
+    source.decoding = 'async';
+    source.onload = () => {
+      sourceReady = true;
+      renderCrop(currentCrop);
     };
     source.onerror = () => {
       cropMeta.textContent = 'Kunne ikke laste originalbildet.';
     };
     source.src = './assets/drawings/${escapeHtml(pngName)}';
+
+    setInputs(originalCrop);
+    for (const key of CROP_KEYS) {
+      cropInputs[key].addEventListener('input', applyInputs);
+    }
+    cropReset.addEventListener('click', () => {
+      currentCrop = { ...originalCrop };
+      setInputs(originalCrop);
+      clearError();
+      setStatus('');
+      renderCrop(currentCrop);
+    });
+    cropCopy.addEventListener('click', () => {
+      const parsed = parseCropInputs();
+      if (parsed.error) {
+        showError(parsed.error);
+        setStatus('Kunne ikke kopiere: rett opp verdiene først.');
+        return;
+      }
+      const text = cropAsJson(parsed.crop);
+      copyWithFallback(text).then((copied) => {
+        if (copied) {
+          clearError();
+          setStatus('Kopiert: ' + text);
+        } else {
+          setStatus('Kunne ikke kopiere automatisk. Merk og kopier manuelt: ' + text);
+        }
+      });
+    });
+    document.getElementById('crop-form').addEventListener('submit', (event) => {
+      event.preventDefault();
+    });
 
     const stage = document.getElementById('model-stage');
     const canvas = document.getElementById('model');

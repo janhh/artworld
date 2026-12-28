@@ -111,6 +111,22 @@ beholder mappen etter avslutning. Skriptet krever `node` og `python3`, endrer
 ingen originaler eller produksjonsfiler, og viser en tydelig melding når
 karakteren ikke har noen modell (eller oppskriften er ugyldig).
 
+I utsnittspanelet kan du justere `x`, `y`, `width` og `height` direkte. Hver
+gyldige endring tegner utsnittet på nytt og oppdaterer normaliserte verdier og
+kilde-/visningsdimensjoner umiddelbart. Tomme eller ugyldige verdier (negative
+`x`/`y`, `width`/`height` ≤ 0, eller et utsnitt utenfor `[0,1]`) gir en
+feilmelding, mens det siste gyldige utsnittet blir stående. **Nullstill** setter
+alle fire tilbake til verdiene som ble lest fra `src/characters.json` da siden
+ble generert. **Kopier crop som JSON** legger de gjeldende, gyldige verdiene på
+utklippstavlen som et JSON-objekt (for eksempel
+`{ "x": 0.155, "y": 0.22, "width": 0.645, "height": 0.705 }`) klart til å
+erstatte `crop`-verdien i manifestet. Ugyldige eller ufullstendige verdier
+kopieres ikke; knappen viser da en feilmelding i stedet.
+
+Endringene finnes bare i nettleserens minne og lagres ikke. Når du er fornøyd,
+kopierer du de ønskede verdiene manuelt inn i `src/characters.json`. Last siden
+på nytt for å starte fra manifestverdiene igjen.
+
 ## Mappestruktur
 
 | Sti | Innhold |
