@@ -15,7 +15,7 @@
     "behavior": "roaming",
     "habitat": "land",
     "description": "Liten ponniliknende enhjørning med stort hode, store glitrende øyne, regnbuehorn, sløyfe og regnbuehale.",
-    "crop": { "x": 0.155, "y": 0.22, "width": 0.645, "height": 0.705 }
+    "crop": {"x":0.155,"y":0.232,"width":0.645,"height":0.679}
   },
   {
     "id": "heart-balloon",
