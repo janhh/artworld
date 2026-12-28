@@ -33,6 +33,11 @@ jobs:
           cp -r src _site/
           cp -r assets/drawings/web _site/assets/drawings/
 
+      # Validate the manifest (ids, crops, relative paths, model recipes) and
+      # the checked-in PNG/web-JPEG copies before deploying.
+      - name: Validate character manifest
+        run: node scripts/validate-characters.mjs
+
       # Failsafe: refuse to deploy if characters.json references a web copy
       # that is missing (the app uses web/ first; a missing file would mean
       # grey placeholder cards in production).
