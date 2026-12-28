@@ -19,7 +19,8 @@ NAME=""
 DESCRIPTION=""
 BEHAVIOR=""
 HABITAT=""
-CROP=""
+# Omitted --crop keeps the full normalized image as the starting point.
+CROP="0,0,1,1"
 
 usage() {
   cat <<'EOF'
@@ -32,7 +33,11 @@ Obligatoriske valg:
   --description <tekst> Beskrivelse til manifestet
   --behavior <type>    roaming eller static
   --habitat <type>     land eller water
-  --crop <x,y,w,h>     Normalisert utsnitt fra øvre venstre hjørne, f.eks. 0.445,0.085,0.415,0.765
+
+Valgfritt:
+  --crop <x,y,w,h>     Normalisert utsnitt fra øvre venstre hjørne, f.eks. 0.445,0.085,0.415,0.765.
+                       Standard er 0,0,1,1 (hele originalbildet). Juster senere med
+                       node scripts/preview-character.mjs <id>.
 
 Skriptet lager assets/drawings/<basename>.png og assets/drawings/web/<basename>.jpg
 dersom paret mangler, og legger til én oppføring i src/characters.json.
@@ -70,7 +75,6 @@ done
 [[ -n "$DESCRIPTION" ]] || die "mangler --description (bruk --help)"
 [[ -n "$BEHAVIOR" ]] || die "mangler --behavior (bruk --help)"
 [[ -n "$HABITAT" ]] || die "mangler --habitat (bruk --help)"
-[[ -n "$CROP" ]] || die "mangler --crop (bruk --help)"
 
 [[ "$ID" =~ ^[a-z0-9]+(-[a-z0-9]+)*$ ]] ||
   die "ugyldig --id \"$ID\": bruk små bokstaver, tall og bindestrek"
@@ -362,10 +366,13 @@ node "$VALIDATOR" || die "validering av det endelige manifestet feilet."
 cat <<EOF
 
 Neste steg – menneskelig/AI-gjennomgang:
-  1. Se på utsnittet (crop $CROP_X,$CROP_Y,$CROP_W,$CROP_H) og avgjør om hele kroppen
+  1. Kontroller og finjuster utsnittet i nettleseren:
+     node scripts/preview-character.mjs $ID
+     Kopier eventuelle nye crop-verdier manuelt inn i src/characters.json.
+  2. Se på utsnittet (crop $CROP_X,$CROP_Y,$CROP_W,$CROP_H) og avgjør om hele kroppen
      kan tolkes med gjenkjennbare hovedformer og farger.
-  2. Hvis ja: legg en gjennomgått "model"-oppskrift i src/characters.json
+  3. Hvis ja: legg en gjennomgått "model"-oppskrift i src/characters.json
      (se README.md og src/character-models.js).
-  3. Hvis nei: la "model" være utelatt. Da brukes bildeutsnittet i bilderammen.
-  4. Kjør node scripts/validate-characters.mjs etter manuell redigering.
+  4. Hvis nei: la "model" være utelatt. Da brukes bildeutsnittet i bilderammen.
+  5. Kjør node scripts/validate-characters.mjs etter manuell redigering.
 EOF

@@ -51,13 +51,27 @@ scripts/ingest-character.sh \
   --name "Ny karakter" \
   --description "Kort beskrivelse av figuren." \
   --behavior roaming \
+  --habitat land
+```
+
+`--crop` er valgfritt. Uten det lagres hele det normaliserte originalbildet
+(`0,0,1,1`), og du kan finjustere utsnittet etterpå i forhåndsvisningen. For et
+bestemt utsnitt med en gang:
+
+```sh
+scripts/ingest-character.sh \
+  --source assets/raw/IMG_3259.HEIC \
+  --id new-character \
+  --name "Ny karakter" \
+  --description "Kort beskrivelse av figuren." \
+  --behavior roaming \
   --habitat land \
   --crop 0.1,0.1,0.3,0.4
 ```
 
-Bytt id, navn, beskrivelse og crop med figuren du legger til. Eksempelet
-gjenbruker det allerede konverterte kyllingbildet, så det overskriver ingen
-originaler; en helt ny HEIC konverteres automatisk første gang.
+Bytt id, navn og beskrivelse med figuren du legger til. Eksempelet gjenbruker
+det allerede konverterte kyllingbildet, så det overskriver ingen originaler; en
+helt ny HEIC konverteres automatisk første gang.
 
 `--crop` er normalisert `x,y,width,height` fra øvre venstre hjørne av
 originalbildet. `--behavior` er `roaming` eller `static`; `--habitat` er `land`
@@ -69,12 +83,13 @@ eller `water`. Skriptet:
 - lager `assets/drawings/<basename>.png` og en web-JPEG som er maks 1100 px
   bred, og overskriver aldri eksisterende tegninger,
 - legger til én oppføring i `src/characters.json` med atomisk JSON-oppdatering,
-- kjører `scripts/validate-characters.mjs`.
+- kjører `scripts/validate-characters.mjs`,
+- skriver ut `node scripts/preview-character.mjs <id>` for den nye karakteren.
 
-Kjør kommandoen på nytt med ny `--id` og et annet `--crop` for flere figurer
-fra samme bilde; det eksisterende PNG/JPEG-paret gjenbrukes. Krever `node`,
-`python3` og `ffmpeg`/`ffprobe`; HEIC-dekoding krever i tillegg `heif-convert`
-(libheif) eller ImageMagick med HEIC-støtte.
+Kjør kommandoen på nytt med ny `--id` og eventuelt et annet `--crop` for flere
+figurer fra samme bilde; det eksisterende PNG/JPEG-paret gjenbrukes. Krever
+`node`, `python3` og `ffmpeg`/`ffprobe`; HEIC-dekoding krever i tillegg
+`heif-convert` (libheif) eller ImageMagick med HEIC-støtte.
 
 ### 3D-modell eller bildeutsnitt
 
@@ -92,24 +107,36 @@ Valider hele manifestet manuelt med:
 node scripts/validate-characters.mjs
 ```
 
-### Visuell validering av én karakter
+### Visuell validering av karakterer
 
-`scripts/preview-character.mjs` lager en midlertidig nettside som viser
-originaltegningen, det nøyaktige utsnittet fra `src/characters.json` og – når
-oppføringen har en `model` – en interaktiv Three.js-modell:
+`scripts/preview-character.mjs` lager en midlertidig nettside. Uten id vises
+alle oppføringene i `src/characters.json` som kort, i manifestrekkefølge; med
+id vises bare én karakter i full størrelse:
 
 ```sh
+node scripts/preview-character.mjs
 node scripts/preview-character.mjs giant-chick
-node scripts/preview-character.mjs rainbow-cat --keep
+node scripts/preview-character.mjs --id rainbow-cat --keep
 ```
 
-Siden genereres i en tilfeldig mappe under `/tmp/opencode/`, kopierer bare de
-nødvendige filene, og serveres på en ledig `127.0.0.1`-port. Åpne adressen som
-skrives ut; dra for å rotere modellen, rull for å zoome, og bruk
+Hvert kort viser originaltegningen, det nøyaktige utsnittet fra
+`src/characters.json` og en modellpanel. Hver karakter får sin egen rad i
+manifestrekkefølge. Original, utsnitt og modell vises ved siden av hverandre når
+vinduet er bredt nok, og stables vertikalt på smale skjermer. Hvert kort har en
+alltid synlig status for 3D-modellen (gyldig, mangler eller ugyldig oppskrift),
+og oversikten viser en samlet telling. Statusen bruker samme validering som
+modellbyggeren, men bygger ingen modell før panelet åpnes. I enkeltvisning
+vises en gyldig Three.js-modell med en gang. I oversikten bygges modellen først
+når panelet åpnes; lukkede paneler starter ingen renderer eller animasjonsløkke.
+Oppføringer uten `model`, eller med en ugyldig oppskrift, viser en tydelig
+bildeutsnitt-fallback i stedet.
+
+Siden genereres i en tilfeldig mappe under `/tmp/opencode/`, kopierer hver
+unike tegning bare én gang, og serveres på en ledig `127.0.0.1`-port. Åpne
+adressen som skrives ut; dra for å rotere modellen, rull for å zoome, og bruk
 Front/Side/Bak-knappene. `Ctrl+C` stopper serveren og sletter mappen. `--keep`
-beholder mappen etter avslutning. Skriptet krever `node` og `python3`, endrer
-ingen originaler eller produksjonsfiler, og viser en tydelig melding når
-karakteren ikke har noen modell (eller oppskriften er ugyldig).
+beholder mappen etter avslutning. Skriptet krever `node` og `python3`, og endrer
+ingen originaler eller produksjonsfiler.
 
 I utsnittspanelet kan du justere `x`, `y`, `width` og `height` direkte. Hver
 gyldige endring tegner utsnittet på nytt og oppdaterer normaliserte verdier og
@@ -123,9 +150,11 @@ utklippstavlen som et JSON-objekt (for eksempel
 erstatte `crop`-verdien i manifestet. Ugyldige eller ufullstendige verdier
 kopieres ikke; knappen viser da en feilmelding i stedet.
 
-Endringene finnes bare i nettleserens minne og lagres ikke. Når du er fornøyd,
-kopierer du de ønskede verdiene manuelt inn i `src/characters.json`. Last siden
-på nytt for å starte fra manifestverdiene igjen.
+Hvert kort har sin egen crop-tilstand. Endringer i ett kort påvirker ikke
+andre kort, heller ikke kort som deler samme originaltegning. Endringene finnes
+bare i nettleserens minne og lagres ikke. Når du er fornøyd, kopierer du de
+ønskede verdiene manuelt inn i `src/characters.json`. Last siden på nytt for å
+starte fra manifestverdiene igjen.
 
 ## Mappestruktur
 
