@@ -23,3 +23,5 @@
 _No decisions yet._
 
 - 2026-12-28T13:10:47Z: Plan approved.
+
+- 2026-12-28T14:18:25Z: Final delivery approved.
