@@ -986,5 +986,33 @@
         { "type": "sphere", "color": "#4a6bd9", "position": [0.18, 0.1, 0.18], "scale": [0.16, 0.1, 0.28] }
       ]
     }
+  },
+  {
+    "id": "ragdoll-cat",
+    "file": "./assets/drawings/IMG_6136.png",
+    "name": "Ragdoll-katt",
+    "behavior": "static",
+    "habitat": "land",
+    "description": "Brun og hvit katt med store blå øyne og rufsete pels. Katten sitter og følger noe med øynene.",
+    "crop": {
+      "x": 0.0,
+      "y": 0.0,
+      "width": 1.0,
+      "height": 1.0
+    }
+  },
+  {
+    "id": "dog-with-neckerchief",
+    "file": "./assets/drawings/IMG_6137.png",
+    "name": "Hund med halstørkle",
+    "behavior": "roaming",
+    "habitat": "land",
+    "description": "Glad grå og hvit hund med rødt halstørkle.",
+    "crop": {
+      "x": 0.0,
+      "y": 0.0,
+      "width": 1.0,
+      "height": 1.0
+    }
   }
 ]
