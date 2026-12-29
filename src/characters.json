@@ -994,12 +994,7 @@
     "behavior": "static",
     "habitat": "land",
     "description": "Brun og hvit katt med store blå øyne og rufsete pels. Katten sitter og følger noe med øynene.",
-    "crop": {
-      "x": 0.0,
-      "y": 0.0,
-      "width": 1.0,
-      "height": 1.0
-    }
+    "crop": {"x":0.016,"y":0.168,"width":0.973,"height":0.677}
   },
   {
     "id": "dog-with-neckerchief",
@@ -1008,11 +1003,6 @@
     "behavior": "roaming",
     "habitat": "land",
     "description": "Glad grå og hvit hund med rødt halstørkle.",
-    "crop": {
-      "x": 0.0,
-      "y": 0.0,
-      "width": 1.0,
-      "height": 1.0
-    }
+    "crop": {"x":0.064,"y":0.103,"width":0.897,"height":0.86}
   }
 ]
