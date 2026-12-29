@@ -1,5 +1,5 @@
 {
-  "factory_version": "0.1.2",
+  "factory_version": "0.2.0",
   "files": [
     ".factory/.gitignore",
     ".factory/FACTORY.md",
@@ -14,6 +14,8 @@
     ".factory/tools/sw_factory/static/dashboard.js",
     ".factory/tools/sw_factory/static/index.html",
     ".factory/tools/sw_factory/static/styles.css",
+    ".factory/tools/sw_factory/verification.py",
+    ".factory/tools/verify.py",
     ".opencode/agents/builder.md",
     ".opencode/agents/factory.md",
     ".opencode/agents/planner.md",
@@ -23,8 +25,9 @@
     ".opencode/commands/factory/resume.md",
     ".opencode/commands/factory/revise.md",
     ".opencode/commands/factory/status.md",
+    ".opencode/commands/factory/verification.md",
     ".opencode/opencode.json"
   ],
   "schema_version": 1,
-  "updated_at": "2026-12-28T09:58:22Z"
+  "updated_at": "2026-12-29T20:05:30Z"
 }

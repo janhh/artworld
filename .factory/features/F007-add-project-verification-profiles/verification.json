@@ -1,0 +1,7 @@
+{
+  "schema_version": 1,
+  "profiles": [
+    { "name": "static", "action": "create_or_update" },
+    { "name": "browser", "action": "create_or_update" }
+  ]
+}

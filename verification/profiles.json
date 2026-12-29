@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "profiles": {
+    "static": {
+      "description": "ES-module syntax, character manifest validation, ingest regression tests, the Pages staging layout with web copies, and git diff --check.",
+      "command": ["node", "verification/static.mjs"],
+      "timeout_seconds": 300,
+      "files": [
+        "verification/profiles.json",
+        "verification/static.mjs",
+        "verification/browser.mjs",
+        "scripts/validate-characters.mjs",
+        "scripts/test-ingest-character.mjs",
+        "scripts/ingest-character.sh",
+        "scripts/test-preview-character.mjs",
+        "scripts/preview-character.mjs"
+      ]
+    },
+    "browser": {
+      "description": "Existing headless-Chrome preview regression suite plus a real-app start smoke test with version, start, HUD, canvas, console and resource checks.",
+      "command": ["node", "verification/browser.mjs"],
+      "timeout_seconds": 600,
+      "files": [
+        "verification/profiles.json",
+        "verification/browser.mjs",
+        "scripts/test-preview-character.mjs",
+        "scripts/preview-character.mjs"
+      ]
+    }
+  }
+}
