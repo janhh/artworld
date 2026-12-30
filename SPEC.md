@@ -6,6 +6,7 @@ En liten, vennlig interaktiv 3D-verden i nettleseren der spilleren utforsker i *
 ## 2. Verden og atmosfære
 - **Stemning:** Lys, vennlig og åpen – skog, sol, små åser og bekker.
 - **Terreng:** Sammenhengende høydekart/terreng med vannflate for bekk/elv og enkel lyssetting (himmel, sollys, lett tåke for dybde).
+- **Elva:** Elva har utspring i en fjellfoss bak startpunktet (+Z, fjellmassivet er landemerket for retninger) og renner ut av kartet som en foss foran startpunktet (−Z). Om vinteren står elva og fossene stille (frosset).
 - **Plassering av karakterer:**
   - Hver tegning i `assets/drawings/` blir til en entitet/karakter i verden.
   - Plasseres tilfeldig (gjerne deterministisk med seed for reproduserbar testing), med **minimumsavstand** mellom hver entitet så spilleren må vandre gjennom landskapet for å oppdage neste.

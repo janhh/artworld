@@ -347,6 +347,431 @@ async function run() {
       'class=' + fade.className + ' opacity=' + win.getComputedStyle(fade).opacity);
   }
 
+  // ---- F011: river source massif, source waterfall, outflow waterfall ----
+  if (playing && hook && hook.world) {
+    const world = hook.world;
+    const scene = hook.camera.parent;
+    const spawn = world.spawn;
+    const sourceMountain = scene.getObjectByName('source-mountain');
+    const sourceFalls = scene.getObjectByName('source-falls');
+    const outflowFalls = scene.getObjectByName('outflow-falls');
+    const riverFlow = scene.getObjectByName('river-flow');
+    const sourceRidges = scene.getObjectByName('source-ridges');
+    const waterMesh = scene.getObjectByName('water');
+    check('riverEndGroupsExist',
+      Boolean(sourceMountain && sourceFalls && outflowFalls && riverFlow && waterMesh),
+      'mountain=' + Boolean(sourceMountain) + ' source=' + Boolean(sourceFalls) +
+        ' outflow=' + Boolean(outflowFalls) + ' flow=' + Boolean(riverFlow));
+    check('seasonLookupExposed', typeof hook.getSeason === 'function', typeof hook.getSeason);
+
+    const ribbonBox = function (mesh) {
+      const geometry = mesh.geometry;
+      if (!geometry.boundingBox) geometry.computeBoundingBox();
+      return {
+        top: mesh.position.y + geometry.boundingBox.max.y,
+        bottom: mesh.position.y + geometry.boundingBox.min.y,
+      };
+    };
+    const colliderOf = function (mesh) {
+      return world.obstacles.find(function (obstacle) {
+        return Math.hypot(obstacle.x - mesh.position.x, obstacle.z - mesh.position.z) < 0.001;
+      });
+    };
+    // Revision 2: one cliff heightfield plus four talus boulders (no loose rocks).
+    const cliff = sourceMountain ? sourceMountain.getObjectByName('source-cliff') : null;
+    const talus = sourceMountain ? sourceMountain.children.filter(function (child) {
+      return child.isMesh && child.name.indexOf('source-talus') === 0;
+    }) : [];
+    let cliffBox = null;
+    if (cliff) {
+      cliff.geometry.computeBoundingBox();
+      cliffBox = cliff.geometry.boundingBox;
+    }
+
+    const sourceRibbon = sourceFalls ? sourceFalls.getObjectByName('source-falls-ribbon') : null;
+    const outflowRibbon = outflowFalls ? outflowFalls.getObjectByName('outflow-falls-ribbon') : null;
+    const sourceFoam = sourceFalls ? sourceFalls.getObjectByName('source-foam') : null;
+    const outflowFoam = outflowFalls ? outflowFalls.getObjectByName('outflow-foam') : null;
+    check('riverFallsRibbonsExist', Boolean(sourceRibbon && outflowRibbon && sourceFoam && outflowFoam),
+      'source=' + Boolean(sourceRibbon) + ' outflow=' + Boolean(outflowRibbon) +
+        ' foam=' + Boolean(sourceFoam) + '/' + Boolean(outflowFoam));
+
+    // AC1: the source sits at the river end behind spawn (+z) and the outflow
+    // at the end ahead of spawn (-z); both report their position through
+    // world.riverEnds and both are far from spawn.
+    const sourceDist = Math.hypot(world.riverEnds.source.x - spawn.x, world.riverEnds.source.z - spawn.z);
+    const outflowDist = Math.hypot(world.riverEnds.outflow.x - spawn.x, world.riverEnds.outflow.z - spawn.z);
+    check('riverSourceBehindSpawn',
+      Boolean(sourceRibbon) && world.riverEnds.source.z > 0 && sourceRibbon.position.z > 0 &&
+        world.riverDistance(sourceRibbon.position.x, sourceRibbon.position.z) < 2,
+      'z=' + world.riverEnds.source.z.toFixed(1) + ' riverDistance=' +
+        (sourceRibbon ? world.riverDistance(sourceRibbon.position.x, sourceRibbon.position.z).toFixed(2) : 'n/a'));
+    check('riverSourceDistanceFromSpawn', sourceDist > 80,
+      Math.hypot(world.riverEnds.source.x - spawn.x, world.riverEnds.source.z - spawn.z).toFixed(1) + ' m from spawn');
+
+    // AC2: the ribbon lands at water level in the channel and is fed from a
+    // notch under rock, at least 6 m above the water.
+    const sourceHeight = sourceRibbon ? ribbonBox(sourceRibbon) : null;
+    check('riverSourceLandsInChannel',
+      Boolean(sourceHeight) && Math.abs(sourceHeight.bottom - world.waterLevel) <= 0.3,
+      sourceHeight ? 'bottom=' + sourceHeight.bottom.toFixed(2) + ' water=' + world.waterLevel : 'missing');
+    check('riverSourceDropHeight',
+      Boolean(sourceHeight) && sourceHeight.top - world.waterLevel >= 6,
+      sourceHeight ? (sourceHeight.top - world.waterLevel).toFixed(2) + ' m above water' : 'missing');
+    check('riverCliffClosesValley',
+      Boolean(cliffBox && sourceRibbon) &&
+        cliffBox.min.x < sourceRibbon.position.x - 3 && cliffBox.max.x > sourceRibbon.position.x + 3 &&
+        cliffBox.min.y <= -1.7 && cliffBox.max.y - world.waterLevel >= 14,
+      cliffBox && sourceRibbon
+        ? 'x=[' + cliffBox.min.x.toFixed(1) + ',' + cliffBox.max.x.toFixed(1) + '] base=' +
+          cliffBox.min.y.toFixed(2) + ' top=' + (cliffBox.max.y - world.waterLevel).toFixed(1) + ' m above water'
+        : 'missing');
+
+    // AC2 (R2): the ribbon emerges from a notch in solid rock - the cliff has a
+    // back wall behind the ribbon top and tall flanking walls on both sides.
+    let behindTop = 0;
+    let leftFlank = 0;
+    let rightFlank = 0;
+    if (cliff && sourceHeight) {
+      const cliffPosition = cliff.geometry.attributes.position;
+      const ribbonX = sourceRibbon.position.x;
+      const ribbonZ = sourceRibbon.position.z;
+      for (let i = 0; i < cliffPosition.count; i += 1) {
+        const dx = cliffPosition.getX(i) - ribbonX;
+        const y = cliffPosition.getY(i);
+        const z = cliffPosition.getZ(i);
+        if (z < ribbonZ + 1) continue;
+        if (Math.abs(dx) <= 3.5 && y >= sourceHeight.top - 0.3) behindTop += 1;
+        if (dx <= -3.5 && dx >= -9 && y >= sourceHeight.top + 4) leftFlank += 1;
+        if (dx >= 3.5 && dx <= 9 && y >= sourceHeight.top + 4) rightFlank += 1;
+      }
+    }
+    check('riverSourceFedFromRock',
+      behindTop > 0 && leftFlank > 0 && rightFlank > 0,
+      'rock behind ribbon top=' + behindTop + ' flanking wall vertices=' +
+        leftFlank + '/' + rightFlank);
+
+    // Revision 3: the notch, its sill lip and the ribbon share one axis, and the
+    // sill lip is symmetric around the river centre line.
+    let lipMinX = Infinity;
+    let lipMaxX = -Infinity;
+    if (cliff && sourceHeight) {
+      const lipPosition = cliff.geometry.attributes.position;
+      for (let i = 0; i < lipPosition.count; i += 1) {
+        const y = lipPosition.getY(i);
+        if (y < sourceHeight.top - 0.6 || y > sourceHeight.top + 0.6) continue;
+        const x = lipPosition.getX(i);
+        // Only the notch itself: the whole face has facets at similar heights.
+        if (Math.abs(x - sourceRibbon.position.x) > 5) continue;
+        lipMinX = Math.min(lipMinX, x);
+        lipMaxX = Math.max(lipMaxX, x);
+      }
+    }
+    const lipCentre = (lipMinX + lipMaxX) / 2;
+    const lipHalf = (lipMaxX - lipMinX) / 2;
+    check('riverNotchCentredOnRiver',
+      Number.isFinite(lipMinX) && sourceRibbon &&
+        Math.abs(lipCentre - sourceRibbon.position.x) < 0.5 && lipHalf >= 2 && lipHalf <= 4.5,
+      'lip centre=' + (Number.isFinite(lipCentre) ? lipCentre.toFixed(2) : 'n/a') +
+        ' ribbon x=' + (sourceRibbon ? sourceRibbon.position.x.toFixed(2) : 'n/a') +
+        ' half-width=' + (Number.isFinite(lipHalf) ? lipHalf.toFixed(2) : 'n/a'));
+
+    // AC3 (R2): every massif body is grounded, the cliff foot has a collider row
+    // and the whole massif has colliders far from spawn.
+    const missingTalusColliders = talus.filter(function (mesh) { return !colliderOf(mesh); });
+    const floatingTalus = talus.filter(function (mesh) {
+      return mesh.position.y - mesh.scale.y > world.heightAt(mesh.position.x, mesh.position.z) + 0.01;
+    });
+    const cliffColliders = world.obstacles.filter(function (obstacle) {
+      const z = Math.abs(obstacle.z);
+      return obstacle.r >= 3 && z >= 197 && z <= 206;
+    });
+    check('riverMassifSolidAndGrounded',
+      Boolean(cliff) && talus.length === 4 && missingTalusColliders.length === 0 &&
+        floatingTalus.length === 0 && cliffColliders.length >= 6 &&
+        Boolean(cliffBox) && cliffBox.min.y <= -1.7,
+      'talus=' + talus.length + ' missingColliders=' + missingTalusColliders.length +
+        ' floating=' + floatingTalus.length + ' cliffColliders=' + cliffColliders.length +
+        ' cliffBase=' + (cliffBox ? cliffBox.min.y.toFixed(2) : 'n/a'));
+    const buriedTalus = talus.filter(function (mesh) {
+      const ground = world.heightAt(mesh.position.x, mesh.position.z);
+      return mesh.position.y + mesh.scale.y - ground < 1.2;
+    });
+    check('riverTalusProtrudes',
+      talus.length === 4 && floatingTalus.length === 0 && buriedTalus.length === 0,
+      talus.length + ' boulder(s), floating=' + floatingTalus.length + ' buried=' + buriedTalus.length);
+    const massifColliders = cliffColliders.concat(talus.map(colliderOf).filter(Boolean));
+    const nearestMassif = massifColliders.length
+      ? Math.min.apply(null, massifColliders.map(function (obstacle) {
+        return Math.hypot(obstacle.x - spawn.x, obstacle.z - spawn.z);
+      }))
+      : 0;
+    check('riverMassifClearOfSpawn', massifColliders.length >= 10 && nearestMassif > 80,
+      massifColliders.length + ' massif collider(s), nearest ' + nearestMassif.toFixed(1) + ' m from spawn');
+    const channelBlockers = world.obstacles.filter(function (obstacle) {
+      return obstacle.z < 196 && world.riverDistance(obstacle.x, obstacle.z) < 7;
+    });
+    check('riverChannelStaysWadeable', channelBlockers.length === 0,
+      channelBlockers.length + ' collider(s) in the channel below z 196');
+
+    // Walk straight into the massif for 2 s; the colliders must keep the
+    // player outside every rock body.
+    const restore = { x: hook.controls.position.x, z: hook.controls.position.z, yaw: hook.controls.yaw };
+    const walkX = world.riverEnds.source.x;
+    hook.controls.position.set(walkX, world.heightAt(walkX, world.walkLimit - 6), world.walkLimit - 6);
+    hook.controls.velocity.set(0, 0, 0);
+    hook.controls.yaw = Math.PI; // face +z, towards the massif
+    hook.controls.keys.add('KeyW');
+    for (let step = 0; step < 120; step += 1) hook.controls.update(1 / 60);
+    hook.controls.keys.delete('KeyW');
+    let worstClearance = Infinity;
+    for (const collider of world.obstacles) {
+      if (collider.z <= 190) continue;
+      const distance = Math.hypot(hook.controls.position.x - collider.x, hook.controls.position.z - collider.z);
+      worstClearance = Math.min(worstClearance, distance - collider.r - 0.7);
+    }
+    check('riverMountainBlocksPlayer', Number.isFinite(worstClearance) && worstClearance >= -0.05,
+      'clearance ' + (Number.isFinite(worstClearance) ? worstClearance.toFixed(2) : 'n/a') +
+        ' m beyond collider radius + player radius');
+    hook.controls.position.set(restore.x, world.heightAt(restore.x, restore.z), restore.z);
+    hook.controls.velocity.set(0, 0, 0);
+    hook.controls.yaw = restore.yaw;
+
+    // AC4: the outflow hangs off the map edge ahead of spawn, with no rocks.
+    const outflowHeight = outflowRibbon ? ribbonBox(outflowRibbon) : null;
+    check('riverOutflowAheadOfSpawn',
+      Boolean(outflowRibbon) && world.riverEnds.outflow.z < 0 && outflowRibbon.position.z < 0 &&
+        world.riverDistance(outflowRibbon.position.x, outflowRibbon.position.z) < 2,
+      'z=' + world.riverEnds.outflow.z.toFixed(1) + ' riverDistance=' +
+        (outflowRibbon ? world.riverDistance(outflowRibbon.position.x, outflowRibbon.position.z).toFixed(2) : 'n/a') +
+        ' distance=' + outflowDist.toFixed(1) + ' m from spawn');
+    check('riverOutflowFallsOffMap',
+      Boolean(outflowHeight) && outflowHeight.bottom < world.waterLevel - 3 &&
+        Math.abs(outflowRibbon.position.z) > world.worldHalf - 1,
+      outflowHeight ? 'bottom=' + outflowHeight.bottom.toFixed(2) + ' z=' + outflowRibbon.position.z.toFixed(1) : 'missing');
+    // Only the outflow end is checked: pre-existing trees elsewhere on the map
+    // may sit within 30 m of the river and are not part of this feature.
+    const outflowRocks = world.obstacles.filter(function (obstacle) {
+      return obstacle.z < -150 && world.riverDistance(obstacle.x, obstacle.z) < 30;
+    });
+    check('riverOutflowHasNoRocks', outflowRocks.length === 0,
+      'no new collider near the outflow (' + outflowRocks.length + ' found)');
+
+    // AC7: a small number of meshes, no shaders and canvas-only textures.
+    let meshCount = 0;
+    const shaderMaterials = [];
+    const maps = [];
+    for (const root of [sourceMountain, sourceFalls, outflowFalls, riverFlow, sourceRidges]) {
+      if (!root) continue;
+      root.traverse(function (object) {
+        if (!object.isMesh) return;
+        meshCount += 1;
+        for (const material of Array.isArray(object.material) ? object.material : [object.material]) {
+          if (!material) continue;
+          if (material.isShaderMaterial) shaderMaterials.push(object.name || 'unnamed');
+          if (material.map && maps.indexOf(material.map) === -1) maps.push(material.map);
+        }
+      });
+    }
+    check('riverEndMeshBudget', meshCount > 0 && meshCount <= 20, meshCount + ' meshes');
+    check('riverEndNoShaderMaterial', shaderMaterials.length === 0, shaderMaterials.join(' | '));
+    check('riverEndOnlyCanvasTextures',
+      maps.length > 0 && maps.every(function (map) { return map.isCanvasTexture === true; }),
+      maps.length + ' texture(s)');
+    const newResources = win.performance.getEntriesByType('resource')
+      .map(function (entry) { return entry.name; })
+      .filter(function (name) { return /waterfall|foam|streak|river-flow/i.test(name); });
+    check('riverEndNoNewResources', newResources.length === 0, newResources.join(' | '));
+
+    // AC9 (R2): three backdrop ridge layers behind the massif, beyond the map
+    // edge, with increasing depth and peak height.
+    if (sourceRidges) {
+      const layers = sourceRidges.children.filter(function (child) { return child.isMesh; })
+        .map(function (mesh) {
+          mesh.geometry.computeBoundingBox();
+          const box = mesh.geometry.boundingBox;
+          return { z: Math.abs(box.min.z), peak: box.max.y };
+        })
+        .sort(function (a, b) { return a.z - b.z; });
+      const beyond = layers.length === 3 && layers.every(function (layer) {
+        return layer.z > world.worldHalf;
+      });
+      // Revision 4: bigger peaks pushed further back with wide spacing, so the
+      // layers give parallax depth; z >= 250, gaps >= 40 m, peaks >= 45/60/75 m.
+      const ordered = layers.length === 3 &&
+        layers[1].z > layers[0].z && layers[2].z > layers[1].z &&
+        layers[1].peak > layers[0].peak && layers[2].peak > layers[1].peak;
+      const deepEnough = layers.length === 3 && layers[0].z >= 250 &&
+        layers[1].z - layers[0].z >= 40 && layers[2].z - layers[1].z >= 40 &&
+        layers[0].peak >= 45 && layers[1].peak >= 60 && layers[2].peak >= 75;
+      check('riverBackdropLayers', beyond && ordered && deepEnough,
+        layers.length + ' layer(s) z=' + layers.map(function (layer) {
+          return layer.z.toFixed(0) + '/' + layer.peak.toFixed(0) + 'm';
+        }).join(', ') + ' gaps=' + (layers.length === 3
+          ? (layers[1].z - layers[0].z).toFixed(0) + '/' + (layers[2].z - layers[1].z).toFixed(0)
+          : 'n/a'));
+    } else {
+      check('riverBackdropLayers', false, 'source-ridges missing');
+    }
+
+    // AC5/AC6: the flow and the ribbons scroll from the source towards the
+    // outflow in warm seasons and freeze completely in winter.
+    if (typeof hook.getSeason === 'function') {
+      const flowMap = riverFlow.material.map;
+      const fallsMap = sourceRibbon.material.map;
+      const position = riverFlow.geometry.attributes.position;
+      const uv = riverFlow.geometry.attributes.uv;
+      let minIndex = 0;
+      let maxIndex = 0;
+      for (let i = 0; i < position.count; i += 1) {
+        if (position.getZ(i) < position.getZ(minIndex)) minIndex = i;
+        if (position.getZ(i) > position.getZ(maxIndex)) maxIndex = i;
+      }
+      const uvTowardsSource = uv.getY(maxIndex) > uv.getY(minIndex);
+
+      // AC10 (R2): the strip spans 60-100 % of the locally wetted river width
+      // and never reaches the banks. Each strip row is a vertex pair.
+      const flowRows = [];
+      for (let i = 0; i + 1 < position.count; i += 2) {
+        flowRows.push({
+          z: position.getZ(i),
+          centre: (position.getX(i) + position.getX(i + 1)) / 2,
+          half: Math.abs(position.getX(i + 1) - position.getX(i)) / 2,
+        });
+      }
+      let ratioMin = Infinity;
+      let ratioMax = 0;
+      let bankViolations = 0;
+      let offCentreRows = 0;
+      for (let i = 0; i < flowRows.length; i += 24) {
+        const row = flowRows[i];
+        const scan = function (direction) {
+          for (let d = 0.5; d <= 14; d += 0.5) {
+            if (world.heightAt(row.centre + direction * d, row.z) >= world.waterLevel) return d - 0.5;
+          }
+          return 14;
+        };
+        const wetted = Math.min(scan(-1), scan(1));
+        const ratio = wetted > 0 ? row.half / wetted : 0;
+        ratioMin = Math.min(ratioMin, ratio);
+        ratioMax = Math.max(ratioMax, ratio);
+        if (world.heightAt(row.centre - row.half, row.z) >= world.waterLevel ||
+          world.heightAt(row.centre + row.half, row.z) >= world.waterLevel) bankViolations += 1;
+        if (world.riverDistance(row.centre, row.z) > 0.01) offCentreRows += 1;
+      }
+      check('riverFlowFollowsRiver',
+        Number.isFinite(ratioMin) && ratioMin >= 0.6 && ratioMax <= 1 && bankViolations === 0 &&
+          offCentreRows === 0 && uvTowardsSource,
+        'half-width/wetted ' + ratioMin.toFixed(2) + '-' + ratioMax.toFixed(2) +
+          ' bankOverlap=' + bankViolations + ' offCentreRows=' + offCentreRows +
+          ' uv increases towards +z=' + uvTowardsSource);
+      check('riverFlowLowContrast',
+        riverFlow.material.opacity <= 0.4 && sourceFoam.material.opacity <= 0.35,
+        'flow opacity=' + riverFlow.material.opacity + ' foam opacity=' + sourceFoam.material.opacity);
+
+      const warmLabel = seasonLabel(doc);
+      const warmId = { 'Sommer': 'summer', 'Høst': 'autumn', 'Vinter': 'winter', 'Vår': 'spring' }[warmLabel] || 'summer';
+      world.applySeason(hook.getSeason('summer'));
+      // Texture offsets wrap with RepeatWrapping, so compare them as a
+      // forward delta modulo one texture period instead of raw values.
+      const forward = function (from, to) { return ((to - from) % 1 + 1) % 1; };
+      // AC11 (R2): softened specular; AC9: the cliff is vertex-coloured by the
+      // season palette (winter repaint gives snow on the tops).
+      check('riverWaterHighlightSoft',
+        waterMesh.material.roughness >= 0.4 && waterMesh.material.metalness <= 0.1,
+        'roughness=' + waterMesh.material.roughness + ' metalness=' + waterMesh.material.metalness);
+      const cliffColours = cliff && cliff.geometry.attributes.color;
+      const summerColours = cliffColours ? Array.prototype.slice.call(cliffColours.array, 0, 12) : [];
+
+      // Revision 3: the notch interior is water/wet-rock coloured, not grass.
+      const summer = hook.getSeason('summer');
+      // Vertex colours are stored in linear space, so compare in linear space.
+      const toLinear = function (value) {
+        return value <= 0.04045 ? value / 12.92 : Math.pow((value + 0.055) / 1.055, 2.4);
+      };
+      const channel = function (hex) {
+        return [
+          toLinear((hex >> 16 & 255) / 255),
+          toLinear((hex >> 8 & 255) / 255),
+          toLinear((hex & 255) / 255),
+        ];
+      };
+      const waterRGB = channel(summer.water.color);
+      const grassRGB = channel(summer.terrain.grassA);
+      let notchSamples = 0;
+      let grassLike = 0;
+      if (cliff && cliffColours && sourceHeight) {
+        const notchPosition = cliff.geometry.attributes.position;
+        for (let i = 0; i < notchPosition.count; i += 1) {
+          const dx = notchPosition.getX(i) - sourceRibbon.position.x;
+          const y = notchPosition.getY(i);
+          if (Math.abs(dx) > 3.2 || y < sourceHeight.top - 0.6 || y > sourceHeight.top + 7) continue;
+          if (notchPosition.getZ(i) < sourceRibbon.position.z) continue;
+          const colour = [cliffColours.array[i * 3], cliffColours.array[i * 3 + 1], cliffColours.array[i * 3 + 2]];
+          const toWater = Math.abs(colour[0] - waterRGB[0]) + Math.abs(colour[1] - waterRGB[1]) +
+            Math.abs(colour[2] - waterRGB[2]);
+          const toGrass = Math.abs(colour[0] - grassRGB[0]) + Math.abs(colour[1] - grassRGB[1]) +
+            Math.abs(colour[2] - grassRGB[2]);
+          notchSamples += 1;
+          if (toGrass <= toWater) grassLike += 1;
+        }
+      }
+      check('riverNotchPaintedAsWater', notchSamples > 0 && grassLike === 0,
+        notchSamples + ' notch vertex colour(s), grass-like=' + grassLike);
+      const warmBefore = { flow: flowMap.offset.y, falls: fallsMap.offset.y };
+      const warmVisible = riverFlow.visible && sourceFoam.visible && outflowFoam.visible;
+      world.update(1, 0.1, hook.camera);
+      const warmAfter = { flow: flowMap.offset.y, falls: fallsMap.offset.y };
+      check('riverFlowVisibleInSummer', warmVisible,
+        'flow=' + riverFlow.visible + ' foam=' + sourceFoam.visible + '/' + outflowFoam.visible);
+      const flowStep = forward(warmBefore.flow, warmAfter.flow);
+      const fallsStep = forward(warmBefore.falls, warmAfter.falls);
+      // Revision 3 halves the scroll speed: dt 0.1 gives 0.025 (flow) and
+      // 0.055 (ribbons) texture units per update.
+      check('riverFlowScrollsToOutflow', Math.abs(flowStep - 0.025) < 0.005,
+        'flow offset ' + warmBefore.flow.toFixed(4) + ' -> ' + warmAfter.flow.toFixed(4) +
+          ' (step ' + flowStep.toFixed(4) + ', expected 0.0250)');
+      check('riverFallsScrollDown', Math.abs(fallsStep - 0.055) < 0.008,
+        'falls offset ' + warmBefore.falls.toFixed(4) + ' -> ' + warmAfter.falls.toFixed(4) +
+          ' (step ' + fallsStep.toFixed(4) + ', expected 0.0550)');
+
+      world.applySeason(hook.getSeason('winter'));
+      const winterBefore = { flow: flowMap.offset.y, falls: fallsMap.offset.y };
+      world.update(2, 0.1, hook.camera);
+      world.update(3, 0.1, hook.camera);
+      check('riverFrozenInWinter',
+        world.frozen === true && !riverFlow.visible &&
+          !sourceFoam.visible && !outflowFoam.visible &&
+          flowMap.offset.y === winterBefore.flow && fallsMap.offset.y === winterBefore.falls,
+        'frozen=' + world.frozen + ' flow=' + riverFlow.visible + ' foam=' +
+          sourceFoam.visible + '/' + outflowFoam.visible +
+          ' offsets=' + (flowMap.offset.y === winterBefore.flow && fallsMap.offset.y === winterBefore.falls));
+      check('riverStillWaterInWinter', waterMesh.position.y === world.waterLevel,
+        'water y=' + waterMesh.position.y.toFixed(4) + ' level=' + world.waterLevel);
+      const winterColours = cliffColours ? Array.prototype.slice.call(cliffColours.array, 0, 12) : [];
+      const repainted = summerColours.length > 0 &&
+        summerColours.some(function (value, index) {
+          return Math.abs(value - winterColours[index]) > 0.02;
+        });
+      check('riverMassifVertexColoured',
+        Boolean(cliff) && cliff.material.vertexColors === true && Boolean(cliffColours) && repainted,
+        'vertexColors=' + (cliff ? cliff.material.vertexColors : 'n/a') +
+          ' repaintedBySeason=' + repainted);
+      const winterWater = hook.getSeason('winter').water;
+      check('riverWinterWaterUnchanged',
+        winterWater.roughness === 0.42 && winterWater.metalness === 0.04,
+        'roughness=' + winterWater.roughness + ' metalness=' + winterWater.metalness);
+
+      world.applySeason(hook.getSeason(warmId));
+      const restoreBefore = flowMap.offset.y;
+      world.update(1, 0.1, hook.camera);
+      check('riverFlowRestoredAfterWinter',
+        world.frozen === false && riverFlow.visible && sourceFoam.visible && outflowFoam.visible &&
+          forward(restoreBefore, flowMap.offset.y) > 0 && waterMesh.position.y !== world.waterLevel,
+        'frozen=' + world.frozen + ' flow=' + riverFlow.visible + ' bob=' + (waterMesh.position.y - world.waterLevel).toFixed(4));
+    }
+  }
+
   const resources = win.performance.getEntriesByType('resource')
     .map(function (entry) { return entry.name; })
     .filter(function (name) { return name.indexOf(location.origin + '/') === 0; });

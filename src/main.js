@@ -636,6 +636,7 @@ function installVerificationHook() {
     camera,
     controls,
     timeMachine,
+    getSeason,
     updateHud,
     openMenu,
     startTransition,

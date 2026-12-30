@@ -21,7 +21,7 @@ export const SEASONS = {
       rock: 0x8a8d7c,
       mud: 0x6d7f5a,
     },
-    water: { color: 0x4a9fd0, opacity: 0.84, roughness: 0.22, metalness: 0.15 },
+    water: { color: 0x4a9fd0, opacity: 0.84, roughness: 0.45, metalness: 0.05, frozen: false },
     sky: { top: 0x3f8fd6, bottom: 0xd2e7f7 },
     fog: { color: 0xd2e7f7, near: 90, far: 320 },
     light: {
@@ -52,7 +52,7 @@ export const SEASONS = {
       rock: 0x8a7b68,
       mud: 0x6f6446,
     },
-    water: { color: 0x2f6f7d, opacity: 0.88, roughness: 0.3, metalness: 0.2 },
+    water: { color: 0x2f6f7d, opacity: 0.88, roughness: 0.45, metalness: 0.05, frozen: false },
     sky: { top: 0x6f9cc7, bottom: 0xecd7a9 },
     fog: { color: 0xe8d3a8, near: 65, far: 255 },
     light: {
@@ -84,7 +84,7 @@ export const SEASONS = {
       rock: 0x99abba,
       mud: 0xa7c2d4,
     },
-    water: { color: 0xbfe0ec, opacity: 0.96, roughness: 0.42, metalness: 0.04 },
+    water: { color: 0xbfe0ec, opacity: 0.96, roughness: 0.42, metalness: 0.04, frozen: true },
     sky: { top: 0x8fb4d8, bottom: 0xe8f2fa },
     fog: { color: 0xe4eff8, near: 55, far: 235 },
     light: {
@@ -115,7 +115,7 @@ export const SEASONS = {
       rock: 0x949c85,
       mud: 0x729468,
     },
-    water: { color: 0x59b6dd, opacity: 0.8, roughness: 0.2, metalness: 0.15 },
+    water: { color: 0x59b6dd, opacity: 0.8, roughness: 0.45, metalness: 0.05, frozen: false },
     sky: { top: 0x5aa9e2, bottom: 0xe2f4ff },
     fog: { color: 0xdff1fc, near: 95, far: 340 },
     light: {
