@@ -329,6 +329,60 @@ body.touch .menu-fab:not(.hidden) {
   display: block;
 }
 
+/* ---------- Sesongovergang (hyperspeed + fade) ---------- */
+
+.hyperspeed {
+  position: fixed;
+  inset: 0;
+  z-index: 8;
+  overflow: hidden;
+  pointer-events: none;
+  background: radial-gradient(circle at 50% 50%, rgba(10, 24, 42, 0) 22%, rgba(6, 15, 28, 0.62) 100%);
+}
+
+.hyperspeed::before {
+  content: "";
+  position: absolute;
+  inset: -60%;
+  background: repeating-linear-gradient(
+    112deg,
+    transparent 0 26px,
+    rgba(190, 232, 255, 0.32) 26px 27px,
+    transparent 27px 52px
+  );
+  opacity: 0.55;
+  animation: hyperspeed-shot 0.45s linear infinite;
+}
+
+@keyframes hyperspeed-shot {
+  from {
+    transform: translate3d(0, -52px, 0);
+  }
+  to {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hyperspeed::before {
+    animation: none;
+  }
+}
+
+.transition-fade {
+  position: fixed;
+  inset: 0;
+  z-index: 9;
+  background: #000;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 600ms ease;
+}
+
+.transition-fade.active {
+  opacity: 1;
+}
+
 /* ---------- Overlays / paneler ---------- */
 
 .overlay {
@@ -625,6 +679,15 @@ body.touch .menu-fab:not(.hidden) {
     top: 25%;
     padding: 8px 18px;
     font-size: 0.95rem;
+  }
+
+  /* The completion dialog has a single full-width, touch-friendly button. */
+  #complete .btn-row {
+    flex-direction: column;
+  }
+
+  #complete .btn-row .btn {
+    min-height: 44px;
   }
 }
 

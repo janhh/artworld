@@ -49,7 +49,7 @@ Begrepet «karakter» brukes bredt (både skapninger og landemerker/bygg).
 5. Enkel meny overlay, f.eks. ved trykk på ESC på tastatur. Valg kan omfatte "start på nytt" og "hjelp".
 6. Karakterene utplasseres tilfeldige steder i 3D-verdenen ved oppstart av ett spill. Karakterene må plasseres med tilstrekkelig avstand fra hverandre i 3D verdenen - slik at spiller må lete for å finne den neste karakteren.
 7. Ved nytt spill velges 10 karakterer tilfeldig fra karakter-biblioteket, det blir oppgave for spiller å finne alle 10.
-8. Når alle 10 karakterer er funnet vises det en tekst på skjermen; f.eks. "Gratulerer, du har funnet alle karakterene. Trykk start på nytt for å oppdage nye karakterer.". Spiller kan da velge mellom "start på nytt" og "fortsett".
+8. Når alle 10 karakterer er funnet vises «ALLE ER FUNNET!» med én grønn «Fortsett»-knapp; spilleren går deretter tilbake til tidsmaskinen ved startpunktet, som spiller av en hyperspeed-overgang og starter en ny sesong.
 
 ## 8. Bevisste avgrensninger
 

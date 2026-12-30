@@ -23,6 +23,7 @@
       <div class="hud-sub">karakterer funnet</div>
       <div class="hud-bar"><div id="hud-bar-fill"></div></div>
       <div id="hud-remaining" class="hud-sub hud-remaining">10 igjen å finne</div>
+      <span id="hud-time-machine" class="hud-sub hud-remaining hidden">Gå tilbake til tidsmaskinen</span>
     </div>
   </div>
 
@@ -54,6 +55,10 @@
   <button id="btn-menu" class="menu-fab hidden" aria-label="Åpne menyen">Meny</button>
 
   <div id="loading" class="loading hidden">Laster karakterer …</div>
+
+  <!-- Overgangsanimasjon: hyperspeed-stjerner og svart fade -->
+  <div id="hyperspeed" class="hyperspeed hidden" aria-hidden="true"></div>
+  <div id="transition-fade" class="transition-fade hidden" aria-hidden="true"></div>
 
   <!-- Startskjerm -->
   <div id="start-screen" class="overlay">
@@ -112,12 +117,11 @@
   <!-- Fullført -->
   <div id="complete" class="overlay hidden">
     <div class="panel">
-      <p class="eyebrow">Alle er funnet</p>
+      <p class="eyebrow">ALLE ER FUNNET!</p>
       <h1>Gratulerer!</h1>
-      <p class="lead">Du har funnet alle karakterene. Trykk «Start ny sesong» for å oppdage nye karakterer.</p>
+      <p class="lead">Du har funnet alle karakterene. Finn veien tilbake til tidsmaskinen for å oppdage nye karakterer.</p>
       <div class="btn-row">
-        <button id="btn-complete-continue" class="btn">Fortsett</button>
-        <button id="btn-complete-restart" class="btn primary">Start ny sesong</button>
+        <button id="btn-complete-continue" class="btn primary">Fortsett</button>
       </div>
     </div>
   </div>

@@ -13,6 +13,11 @@ import {
   loadCharacters,
   optimizedImagePath,
 } from './characters.js';
+import {
+  TIME_MACHINE_ARM_DISTANCE,
+  TIME_MACHINE_TRIGGER_RADIUS,
+  createTimeMachine,
+} from './time-machine.js';
 
 const dom = {
   canvas: document.getElementById('scene'),
@@ -22,6 +27,7 @@ const dom = {
   hudTotal: document.getElementById('hud-total'),
   hudRemaining: document.getElementById('hud-remaining'),
   hudBarFill: document.getElementById('hud-bar-fill'),
+  hudTimeMachine: document.getElementById('hud-time-machine'),
   hudSeasonName: document.getElementById('hud-season-name'),
   hudSeasonDot: document.getElementById('hud-season-dot'),
   seasonToast: document.getElementById('season-toast'),
@@ -50,7 +56,8 @@ const dom = {
   helpBox: document.getElementById('help-box'),
   complete: document.getElementById('complete'),
   btnCompleteContinue: document.getElementById('btn-complete-continue'),
-  btnCompleteRestart: document.getElementById('btn-complete-restart'),
+  hyperspeed: document.getElementById('hyperspeed'),
+  transitionFade: document.getElementById('transition-fade'),
 };
 
 // Version comes from the single source of truth and is injected into the UI.
@@ -73,6 +80,8 @@ const state = {
   starting: false,
   token: 0,
   menuOpenedAt: 0,
+  transition: 'idle', // idle | hyperspeed | faded
+  triggerArmed: false,
 };
 
 let renderer;
@@ -80,6 +89,9 @@ let scene;
 let camera;
 let world;
 let controls;
+let timeMachine;
+let fadeHideTimer = 0;
+let transitionRun = 0;
 let elapsed = 0;
 let lastTime = 0;
 
@@ -104,9 +116,13 @@ async function start() {
 
   scene = new THREE.Scene();
   camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.1, 1600);
+  // The camera must be part of the scene graph so camera-attached objects
+  // (the hyperspeed streaks) are traversed and rendered.
+  scene.add(camera);
 
   world = createWorld(scene, getSeason(currentSeasonId));
   updateSeasonUi(getSeason(currentSeasonId));
+  timeMachine = createTimeMachine(scene, world);
 
   controls = new FirstPersonControls(camera, dom.canvas, {
     heightAt: world.heightAt,
@@ -124,8 +140,9 @@ async function start() {
     joystickKnob: dom.joystickKnob,
     lookJoystick: dom.lookJoystick,
     lookJoystickKnob: dom.lookJoystickKnob,
-    // Touches inside the HUD/hint should not start a camera drag.
-    uiBlockers: [dom.hud, dom.hint],
+    // Touches inside the HUD/hint (or the transition fade) should not start a
+    // camera drag. The fade is hidden whenever no transition is running.
+    uiBlockers: [dom.hud, dom.hint, dom.transitionFade],
     // S1: hybrid devices can switch input mode mid-session; sync the UI when
     // controls adopts touch mode (or leaves it).
     onTouchModeChange: () => {
@@ -141,6 +158,7 @@ async function start() {
 
   bindUi();
   updateHud();
+  installVerificationHook();
 
   lastTime = performance.now();
   requestAnimationFrame(tick);
@@ -160,10 +178,10 @@ function bindUi() {
   dom.btnStart.addEventListener('click', () => startGame());
   dom.btnResume.addEventListener('click', () => closeMenu());
   dom.btnRestart.addEventListener('click', () => {
-    // Only a completed round moves the cycle forward; otherwise the season stays.
-    const completedRound = Boolean(state.field && state.field.foundCount >= state.field.total);
+    // Restart always stays in the current season; the time machine owns the
+    // season transition now.
     closeMenu();
-    startGame({ advanceSeason: completedRound });
+    startGame();
   });
   dom.btnHelp.addEventListener('click', () => {
     const visible = dom.helpBox.classList.toggle('hidden');
@@ -196,10 +214,8 @@ function bindUi() {
   dom.btnCompleteContinue.addEventListener('click', () => {
     dom.complete.classList.add('hidden');
     resumePlay();
-  });
-  dom.btnCompleteRestart.addEventListener('click', () => {
-    dom.complete.classList.add('hidden');
-    startGame({ advanceSeason: true });
+    // The player still has 10/10; the HUD now points back to the time machine.
+    updateHud();
   });
 
   // Klikk på selve verden kan gjenoppta musekontrollen.
@@ -239,9 +255,12 @@ async function startGame({ advanceSeason = false } = {}) {
   state.starting = true;
   const token = (state.token += 1);
 
-  // A new round must never inherit a deferred completion dialog.
+  // A new round must never inherit a deferred completion dialog or an armed
+  // time-machine trigger.
   state.pendingCompletion = false;
   state.pendingCompletionEntity = null;
+  state.triggerArmed = false;
+  state.shownEntityId = null;
 
   if (advanceSeason) {
     currentSeasonId = nextSeason(currentSeasonId);
@@ -302,6 +321,8 @@ async function startGame({ advanceSeason = false } = {}) {
     if (document.pointerLockElement) document.exitPointerLock();
   } finally {
     state.starting = false;
+    // A transition owns the overlays until the round has loaded (or failed).
+    if (state.transition !== 'idle') endTransition();
   }
 }
 
@@ -329,6 +350,7 @@ function resumePlay() {
   controls.setEnabled(true);
   dom.hint.classList.remove('hidden');
   syncTouchControls();
+  updateHud();
   if (!controls.touchMode) controls.requestPointerLock();
 }
 
@@ -405,8 +427,11 @@ function updateHud() {
   dom.hudTotal.textContent = String(total);
   dom.hudRemaining.textContent = found >= total ? 'Alle er funnet!' : `${total - found} igjen å finne`;
   dom.hudBarFill.style.width = `${total > 0 ? (found / total) * 100 : 0}%`;
-  // After 10/10 the menu restart starts a new season instead of a fresh round.
-  dom.btnRestart.textContent = found >= total ? 'Start ny sesong' : 'Start på nytt';
+
+  // After the completion dialog has been dismissed, guide the player back to
+  // the fixed time machine instead of offering a new season in the menu.
+  const waitingForMachine = found >= total && state.celebrated && state.transition === 'idle';
+  dom.hudTimeMachine.classList.toggle('hidden', !waitingForMachine);
 }
 
 function updateProximity() {
@@ -468,6 +493,109 @@ function hasLeftCompletingCharacter(near) {
 }
 
 /* ------------------------------------------------------------------ */
+/* Tidsmaskin og sesongovergang                                        */
+/* ------------------------------------------------------------------ */
+
+function delay(ms) {
+  return new Promise((resolve) => window.setTimeout(resolve, ms));
+}
+
+/**
+ * Arms only after the player has been more than TIME_MACHINE_ARM_DISTANCE away
+ * once since the 10th find, then fires inside the trigger radius. This avoids
+ * an accidental transition at spawn or right after a new round.
+ */
+function checkTimeMachine() {
+  if (state.phase !== 'playing' || state.transition !== 'idle' || !state.field || !timeMachine) return;
+
+  const total = state.field.total;
+  if (state.field.foundCount < total) {
+    state.triggerArmed = false;
+    return;
+  }
+
+  const distance = Math.hypot(
+    controls.position.x - timeMachine.position.x,
+    controls.position.z - timeMachine.position.z,
+  );
+
+  if (distance > TIME_MACHINE_ARM_DISTANCE) {
+    state.triggerArmed = true;
+    return;
+  }
+
+  if (state.triggerArmed && distance <= TIME_MACHINE_TRIGGER_RADIUS) {
+    startTransition();
+  }
+}
+
+/** Runs hyperspeed → fade to black → next season → fade back in. */
+async function startTransition() {
+  if (state.transition !== 'idle' || state.phase !== 'playing') return;
+
+  state.transition = 'hyperspeed';
+  state.phase = 'transition';
+  state.triggerArmed = false;
+  controls.setEnabled(false);
+  dom.complete.classList.add('hidden');
+  dom.drawingWindow.classList.add('hidden');
+  dom.hudTimeMachine.classList.add('hidden');
+  if (document.pointerLockElement) document.exitPointerLock();
+
+  timeMachine.startHyperspeed(camera);
+  dom.hyperspeed.classList.remove('hidden');
+  dom.transitionFade.classList.remove('hidden');
+  dom.transitionFade.classList.remove('active');
+
+  const run = (transitionRun += 1);
+  const sequence = (async () => {
+    await delay(850);
+    if (run !== transitionRun) return;
+    state.transition = 'faded';
+    // Force a reflow so the opacity transition starts from 0.
+    void dom.transitionFade.offsetWidth;
+    dom.transitionFade.classList.add('active');
+    await delay(650);
+    if (run !== transitionRun) return;
+    await startGame({ advanceSeason: true });
+  })();
+
+  // Hard deadline: the visual transition must never hold input hostage.
+  const deadline = delay(6000);
+  await Promise.race([sequence, deadline]);
+
+  if (state.phase === 'loading') {
+    // Abandon the pending round so the player gets a usable start screen.
+    transitionRun += 1;
+    state.token += 1;
+    dom.loading.classList.add('hidden');
+    dom.startScreen.classList.remove('hidden');
+    dom.startStatus.textContent = 'Overgangen tok for lang tid. Prøv igjen.';
+    dom.btnStart.disabled = false;
+    state.phase = 'start';
+  } else if (state.phase === 'transition') {
+    // The deadline won before startGame began; return to normal play.
+    state.phase = 'playing';
+    controls.setEnabled(true);
+    updateHud();
+  }
+
+  endTransition();
+}
+
+/** Hides the transition layers and clears the transition state. */
+function endTransition() {
+  timeMachine?.stopHyperspeed();
+  dom.hyperspeed.classList.add('hidden');
+  dom.transitionFade.classList.remove('active');
+  window.clearTimeout(fadeHideTimer);
+  fadeHideTimer = window.setTimeout(() => {
+    dom.transitionFade.classList.add('hidden');
+  }, 650);
+  state.transition = 'idle';
+}
+
+/* ------------------------------------------------------------------ */
 /* Løkke                                                               */
 /* ------------------------------------------------------------------ */
 
@@ -487,9 +615,32 @@ function tick(now) {
 
   if (state.phase === 'playing' && state.field) {
     updateProximity();
+    checkTimeMachine();
   }
 
+  timeMachine?.update(elapsed, camera);
   renderer.render(scene, camera);
+}
+
+/**
+ * Same-origin verification hook, active only with ?verify=1 so the browser
+ * harness can reach deterministic states without changing normal play.
+ */
+function installVerificationHook() {
+  if (new URLSearchParams(window.location.search).get('verify') !== '1') return;
+  // Expose the pedestal grounding numbers for the harness/evidence dump.
+  document.documentElement.dataset.timeMachineGrounding = JSON.stringify(timeMachine.grounding);
+  window.__artworld = {
+    state,
+    world,
+    camera,
+    controls,
+    timeMachine,
+    updateHud,
+    openMenu,
+    startTransition,
+    checkTimeMachine,
+  };
 }
 
 function showFatal(message) {

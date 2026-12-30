@@ -98,12 +98,13 @@ function buildHarness(expected) {
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><title>ArtWorld smoke</title></head>
 <body>
-<iframe id="frame" src="./index.html" style="width:1280px;height:800px;border:0"></iframe>
+<iframe id="frame" style="border:0"></iframe>
 <pre id="result">pending</pre>
 <script>
 const EXPECTED_VERSION = __EXPECTED_VERSION__;
 const EXPECTED_LIBRARY_TEXT = __EXPECTED_LIBRARY_TEXT__;
 const EXPECTED_TOTAL = __EXPECTED_TOTAL__;
+const MOBILE = new URLSearchParams(location.search).get('mobile') === '1';
 const out = [];
 const pageErrors = [];
 let finished = false;
@@ -130,11 +131,40 @@ function finish() {
     }).catch(function () {});
   } catch (error) { /* the runner fails on the missing result */ }
 }
+function fadeActive(doc) {
+  const element = doc.getElementById('transition-fade');
+  return Boolean(element) && element.classList.contains('active');
+}
+function hyperspeedVisible(doc) {
+  const element = doc.getElementById('hyperspeed');
+  return Boolean(element) && !element.classList.contains('hidden');
+}
+function seasonLabel(doc) {
+  return doc.getElementById('hud-season-name').textContent.trim();
+}
+function nextSeasonLabel(label) {
+  const order = { 'Sommer': 'Høst', 'Høst': 'Vinter', 'Vinter': 'Vår', 'Vår': 'Sommer' };
+  return order[label] || '';
+}
+function teleport(hook, x, z) {
+  hook.controls.position.set(x, hook.world.heightAt(x, z), z);
+}
+function markAllFound(hook) {
+  const field = hook.state.field;
+  field.entities.forEach(function (entity) {
+    entity.discovered = true;
+    entity.indicator.visible = true;
+  });
+  hook.updateHud();
+}
 const frame = document.getElementById('frame');
+frame.style.width = (MOBILE ? 390 : 1280) + 'px';
+frame.style.height = (MOBILE ? 844 : 800) + 'px';
 frame.addEventListener('load', function () {
   run().catch(function (error) { check('harnessError', false, error && error.stack || error); finish(); });
 }, { once: true });
 setTimeout(function () { check('harnessDeadline', false, 'smoke harness did not finish within 90 s'); finish(); }, 90000);
+frame.src = './index.html?verify=1';
 async function run() {
   const win = frame.contentWindow;
   const doc = frame.contentDocument;
@@ -182,6 +212,140 @@ async function run() {
     doc.getElementById('hud-total').textContent.trim());
   check('sceneCanvasSized', Boolean(canvas) && canvas.width > 1 && canvas.height > 1,
     canvas ? canvas.width + 'x' + canvas.height : 'missing');
+
+  const hook = win.__artworld;
+  check('verificationHookAvailable', Boolean(hook && hook.state && hook.timeMachine && hook.controls),
+    'hook=' + Boolean(hook));
+
+  if (playing && hook && hook.timeMachine) {
+    const tm = hook.timeMachine;
+    const spawn = hook.world.spawn;
+    const machineDistance = Math.hypot(tm.position.x - spawn.x, tm.position.z - spawn.z);
+    const hasCollider = hook.world.obstacles.some(function (obstacle) {
+      return Math.hypot(obstacle.x - tm.position.x, obstacle.z - tm.position.z) < 0.001;
+    });
+    check('timeMachineNearSpawn',
+      Boolean(tm.group) && tm.group.name === 'time-machine' && Boolean(tm.group.parent) &&
+        machineDistance >= 4 && machineDistance <= 8,
+      'name=' + (tm.group ? tm.group.name : 'missing') + ' distance=' + machineDistance.toFixed(2));
+    check('timeMachineCollider', hasCollider, hasCollider ? 'registered' : 'missing');
+
+    // AC2: walking into the trigger radius before 10/10 must do nothing.
+    const seasonAtStart = seasonLabel(doc);
+    teleport(hook, tm.position.x, tm.position.z);
+    await sleep(600);
+    check('noTriggerBelowTen',
+      !fadeActive(doc) && !hyperspeedVisible(doc) && seasonLabel(doc) === seasonAtStart && hook.state.phase === 'playing',
+      'phase=' + hook.state.phase + ' season=' + seasonLabel(doc));
+
+    check('menuRestartLabelAtZero',
+      doc.getElementById('btn-restart').textContent.trim() === 'Start på nytt',
+      doc.getElementById('btn-restart').textContent.trim());
+
+    // AC4/AC5 at 10/10: the menu only offers a same-season restart.
+    const firstEntity = hook.state.field.entities[0];
+    teleport(hook, firstEntity.group.position.x + 2, firstEntity.group.position.z + 2);
+    markAllFound(hook);
+    win.dispatchEvent(new win.KeyboardEvent('keydown', { code: 'Escape', bubbles: true }));
+    await sleep(250);
+    const menu = doc.getElementById('menu');
+    check('menuAtTenOnlyRestart',
+      hook.state.phase === 'paused' && !menu.classList.contains('hidden') &&
+        doc.getElementById('btn-restart').textContent.trim() === 'Start på nytt',
+      'phase=' + hook.state.phase + ' label=' + doc.getElementById('btn-restart').textContent.trim());
+
+    const seasonKey = 'artworld:season:' + EXPECTED_VERSION;
+    const seasonBeforeRestart = win.localStorage.getItem(seasonKey);
+    doc.getElementById('btn-restart').click();
+    const restarted = await waitFor(function () {
+      return hook.state.phase === 'playing' &&
+        doc.getElementById('hud-found').textContent.trim() === '0' &&
+        !doc.getElementById('hud').classList.contains('hidden');
+    }, 150, 100);
+    check('menuRestartStaysInSeason',
+      Boolean(restarted) && win.localStorage.getItem(seasonKey) === seasonBeforeRestart,
+      'stored=' + win.localStorage.getItem(seasonKey) + ' before=' + seasonBeforeRestart);
+    check('restartDisarmsTrigger', hook.state.triggerArmed === false, String(hook.state.triggerArmed));
+
+    // AC3: the completion dialog has a single green "Fortsett" button.
+    markAllFound(hook);
+    teleport(hook, spawn.x, spawn.z);
+    const completeShown = await waitFor(function () {
+      return !doc.getElementById('complete').classList.contains('hidden');
+    }, 80, 100);
+    const complete = doc.getElementById('complete');
+    const buttons = complete.querySelectorAll('.btn');
+    const visibleButtons = Array.prototype.filter.call(buttons, function (button) {
+      return button.offsetParent !== null;
+    });
+    check('completeDialogShown', Boolean(completeShown), 'phase=' + hook.state.phase);
+    check('completeSingleContinueButton',
+      visibleButtons.length === 1 &&
+        visibleButtons[0].id === 'btn-complete-continue' &&
+        visibleButtons[0].classList.contains('primary') &&
+        visibleButtons[0].textContent.trim() === 'Fortsett',
+      'visible=' + visibleButtons.length);
+    check('completeCopyMentionsTimeMachine',
+      complete.textContent.indexOf('tidsmaskinen') !== -1 && complete.textContent.indexOf('ALLE ER FUNNET') !== -1,
+      complete.textContent.replace(/\\s+/g, ' ').trim().slice(0, 120));
+    check('completeRestartRemoved', doc.getElementById('btn-complete-restart') === null,
+      doc.getElementById('btn-complete-restart') ? 'still present' : 'absent');
+
+    if (MOBILE) {
+      const buttonHeight = visibleButtons.length ? visibleButtons[0].getBoundingClientRect().height : 0;
+      const panel = complete.querySelector('.panel');
+      const panelRect = panel ? panel.getBoundingClientRect() : null;
+      check('mobileButtonHeight', buttonHeight >= 44, buttonHeight.toFixed(1) + ' px');
+      check('mobileDialogFits',
+        Boolean(panelRect) && panelRect.width <= 391 && panelRect.bottom <= 845 && panelRect.top >= -1,
+        panelRect ? panelRect.width.toFixed(1) + 'x' + panelRect.height.toFixed(1) + ' bottom=' + panelRect.bottom.toFixed(1) : 'missing');
+      check('mobileNoOverflow',
+        doc.documentElement.scrollWidth <= 391 && doc.documentElement.scrollHeight <= 845,
+        doc.documentElement.scrollWidth + 'x' + doc.documentElement.scrollHeight);
+    }
+
+    // AC6: returning to the machine after "Fortsett" advances the season once.
+    doc.getElementById('btn-complete-continue').click();
+    await waitFor(function () { return hook.state.phase === 'playing'; }, 50, 100);
+    const previousSeason = seasonLabel(doc);
+    teleport(hook, spawn.x, spawn.z + 25);
+    await sleep(400);
+    teleport(hook, tm.position.x, tm.position.z);
+    const started = await waitFor(function () {
+      return fadeActive(doc) || hyperspeedVisible(doc);
+    }, 15, 100);
+    check('transitionStarts', Boolean(started),
+      'fade=' + fadeActive(doc) + ' hyperspeed=' + hyperspeedVisible(doc));
+
+    if (MOBILE) {
+      const fade = doc.getElementById('transition-fade');
+      const rect = fade.getBoundingClientRect();
+      check('mobileFadeCoversViewport', rect.width >= 389 && rect.height >= 843,
+        rect.width.toFixed(1) + 'x' + rect.height.toFixed(1));
+    }
+
+    const expectedNext = nextSeasonLabel(previousSeason);
+    const completed = await waitFor(function () {
+      return hook.state.phase === 'playing' &&
+        doc.getElementById('hud-found').textContent.trim() === '0' &&
+        doc.getElementById('hud-total').textContent.trim() === '10' &&
+        seasonLabel(doc) === expectedNext &&
+        !fadeActive(doc) &&
+        !hyperspeedVisible(doc);
+    }, 80, 100);
+    check('transitionCompletesNextSeason', Boolean(completed),
+      'expected=' + expectedNext + ' actual=' + seasonLabel(doc) + ' phase=' + hook.state.phase);
+    // The fade-back animation (600 ms) and the delayed hidden class finish just
+    // after the new round starts playing, so wait for its real end state.
+    const fadeFinished = await waitFor(function () {
+      const fade = doc.getElementById('transition-fade');
+      return !fade.classList.contains('active') &&
+        (fade.classList.contains('hidden') || win.getComputedStyle(fade).opacity === '0');
+    }, 20, 100);
+    const fade = doc.getElementById('transition-fade');
+    check('fadeHiddenOrTransparent', Boolean(fadeFinished),
+      'class=' + fade.className + ' opacity=' + win.getComputedStyle(fade).opacity);
+  }
 
   const resources = win.performance.getEntriesByType('resource')
     .map(function (entry) { return entry.name; })
@@ -358,7 +522,14 @@ function stopServer(server) {
   return new Promise((resolve) => server.close(() => resolve()));
 }
 
-function launchChrome(chrome, url, workDir) {
+function launchChrome(chrome, url, workDir, { mobile = false } = {}) {
+  const viewport = mobile
+    ? [
+        '--window-size=390,844',
+        // Emulates a coarse primary pointer so the app adopts touch mode.
+        '--blink-settings=primaryPointerType=coarse,availablePointerTypes=coarse',
+      ]
+    : ['--window-size=1280,800'];
   const child = spawn(chrome, [
     '--headless=new',
     '--no-first-run',
@@ -371,7 +542,7 @@ function launchChrome(chrome, url, workDir) {
     '--enable-logging=stderr',
     '--v=0',
     `--user-data-dir=${path.join(workDir, 'chrome-profile')}`,
-    '--window-size=1280,800',
+    ...viewport,
     '--force-device-scale-factor=1',
     url,
   ], {
@@ -419,7 +590,7 @@ function stopChrome(child) {
   });
 }
 
-function checkConsole(stderr) {
+function checkConsole(stderr, label = '') {
   // No allowance is made for fallbacks here; this profile requires a real,
   // playable app start. Console/error lines are reported by Chrome on stderr.
   const lines = String(stderr || '')
@@ -427,23 +598,24 @@ function checkConsole(stderr) {
     .filter((line) => line.includes(':CONSOLE(') || /Uncaught|Failed to load resource/i.test(line))
     .map((line) => line.trim())
     .slice(0, 6);
-  record('app console clean', lines.length === 0, lines.join(' | '));
+  record(`${label}app console clean`, lines.length === 0, lines.join(' | '));
 }
 
-function checkHarnessResult(data, stderr) {
+function checkHarnessResult(data, stderr, label = '') {
   if (!Array.isArray(data)) {
-    record('app smoke harness result', false, 'result payload is not a list');
-    checkConsole(stderr);
+    record(`${label}app smoke harness result`, false, 'result payload is not a list');
+    checkConsole(stderr, label);
     return;
   }
-  record('app smoke Chrome run', true);
+  record(`${label}app smoke Chrome run`, true);
   for (const item of data) {
-    record(String(item.name), Boolean(item.ok), item.detail);
+    record(`${label}${String(item.name)}`, Boolean(item.ok), item.detail);
   }
-  checkConsole(stderr);
+  checkConsole(stderr, label);
 }
 
-async function runAppSmoke(chrome, expected) {
+async function runAppSmoke(chrome, expected, { mobile = false } = {}) {
+  const label = mobile ? 'mobile ' : '';
   let server = null;
   let workDir = null;
   let session = null;
@@ -451,10 +623,10 @@ async function runAppSmoke(chrome, expected) {
     workDir = fs.mkdtempSync(path.join(TMP_ROOT, WORK_PREFIX));
     const started = await startServer(expected);
     server = started.server;
-    const url = `http://127.0.0.1:${started.port}/${SMOKE_FILE}`;
-    record('app server started', true, `127.0.0.1:${started.port}`);
+    const url = `http://127.0.0.1:${started.port}/${SMOKE_FILE}${mobile ? '?mobile=1' : ''}`;
+    record(`${label}app server started`, true, `127.0.0.1:${started.port}`);
 
-    session = launchChrome(chrome, url, workDir);
+    session = launchChrome(chrome, url, workDir, { mobile });
     let timer;
     const timeout = new Promise((resolve) => {
       timer = setTimeout(() => resolve({ kind: 'timeout' }), RESULT_WAIT_MS);
@@ -470,36 +642,36 @@ async function runAppSmoke(chrome, expected) {
     clearTimeout(timer);
 
     if (outcome.kind === 'result') {
-      checkHarnessResult(outcome.data, session.state.stderr);
+      checkHarnessResult(outcome.data, session.state.stderr, label);
     } else if (outcome.kind === 'resultError') {
-      record('app smoke harness result', false, outcome.error.message);
-      checkConsole(session.state.stderr);
+      record(`${label}app smoke harness result`, false, outcome.error.message);
+      checkConsole(session.state.stderr, label);
     } else if (outcome.kind === 'error') {
-      record('app smoke Chrome run', false, outcome.error.message);
+      record(`${label}app smoke Chrome run`, false, outcome.error.message);
     } else if (outcome.kind === 'exit') {
       record(
-        'app smoke Chrome run',
+        `${label}app smoke Chrome run`,
         false,
         `Chrome exited before posting a result (${outcome.exit.signal ?? outcome.exit.code})`,
       );
-      checkConsole(session.state.stderr);
+      checkConsole(session.state.stderr, label);
     } else {
-      record('app smoke Chrome run', false, `timed out after ${RESULT_WAIT_MS} ms waiting for a result`);
-      checkConsole(session.state.stderr);
+      record(`${label}app smoke Chrome run`, false, `timed out after ${RESULT_WAIT_MS} ms waiting for a result`);
+      checkConsole(session.state.stderr, label);
     }
   } finally {
     if (session) await stopChrome(session.child);
     try {
       await stopServer(server);
     } catch (error) {
-      record('app server stopped', false, error.message);
+      record(`${label}app server stopped`, false, error.message);
     }
     if (workDir) {
       try {
-        removeWorkDir(workDir);
-        record('browser work directory removed', true);
+        await removeWorkDir(workDir);
+        record(`${label}browser work directory removed`, true);
       } catch (error) {
-        record('browser work directory removed', false, error.message);
+        record(`${label}browser work directory removed`, false, error.message);
       }
     }
   }
@@ -527,14 +699,25 @@ function runPreviewSuite() {
   );
 }
 
-function removeWorkDir(workDir) {
+async function removeWorkDir(workDir) {
   const resolved = path.resolve(workDir);
   const root = path.resolve(TMP_ROOT) + path.sep;
   if (!resolved.startsWith(root) || !path.basename(resolved).startsWith(WORK_PREFIX)) {
     throw new Error(`refusing to remove unexpected directory: ${resolved}`);
   }
-  fs.rmSync(resolved, { recursive: true, force: true });
-  if (fs.existsSync(resolved)) throw new Error(`work directory still exists: ${resolved}`);
+  // Chrome can still be flushing profile files when the process exits, so each
+  // removal attempt is isolated and retried briefly before reporting a failure.
+  let lastError = null;
+  for (let attempt = 0; attempt < 20; attempt += 1) {
+    try {
+      fs.rmSync(resolved, { recursive: true, force: true });
+    } catch (error) {
+      lastError = error;
+    }
+    if (!fs.existsSync(resolved)) return;
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
+  throw lastError ?? new Error(`work directory still exists: ${resolved}`);
 }
 
 async function main() {
@@ -551,10 +734,17 @@ async function main() {
   runPreviewSuite();
 
   if (chrome) {
+    const expected = readExpectations();
     try {
-      await runAppSmoke(chrome, readExpectations());
+      await runAppSmoke(chrome, expected);
     } catch (error) {
       record('app smoke', false, summarize(error.stack || error.message));
+    }
+    // Second run: 390x844 with a coarse pointer to cover the mobile layout.
+    try {
+      await runAppSmoke(chrome, expected, { mobile: true });
+    } catch (error) {
+      record('mobile app smoke', false, summarize(error.stack || error.message));
     }
   }
 
