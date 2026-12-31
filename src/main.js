@@ -261,6 +261,8 @@ async function startGame({ advanceSeason = false } = {}) {
   state.pendingCompletionEntity = null;
   state.triggerArmed = false;
   state.shownEntityId = null;
+  // Every new round starts with the time machine switched off.
+  timeMachine?.setOn(false);
 
   if (advanceSeason) {
     currentSeasonId = nextSeason(currentSeasonId);
@@ -368,6 +370,9 @@ function completeGame() {
   dom.hud.classList.remove('hud-suppressed');
   dom.drawingWindow.classList.add('hidden');
   dom.complete.classList.remove('hidden');
+  // The dialog asks the player to walk back: this is the single activation
+  // point, so the machine is never lit up before the round is complete.
+  timeMachine?.setOn(true);
   if (document.pointerLockElement) document.exitPointerLock();
 }
 

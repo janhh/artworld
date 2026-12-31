@@ -232,11 +232,47 @@ async function run() {
 
     // AC2: walking into the trigger radius before 10/10 must do nothing.
     const seasonAtStart = seasonLabel(doc);
+    // F012: snapshot the machine so every state change can prove that the
+    // geometry, collider and trigger radius stay identical.
+    const machineSnapshot = {
+      x: tm.position.x.toFixed(4),
+      y: tm.position.y.toFixed(4),
+      z: tm.position.z.toFixed(4),
+      name: tm.group.name,
+      triggerRadius: tm.triggerRadius,
+      colliders: hook.world.obstacles.filter(function (obstacle) {
+        return Math.hypot(obstacle.x - tm.position.x, obstacle.z - tm.position.z) < 0.001;
+      }).length,
+    };
+    const sameMachine = function () {
+      return tm.position.x.toFixed(4) === machineSnapshot.x &&
+        tm.position.y.toFixed(4) === machineSnapshot.y &&
+        tm.position.z.toFixed(4) === machineSnapshot.z &&
+        tm.group.name === machineSnapshot.name &&
+        tm.triggerRadius === machineSnapshot.triggerRadius &&
+        hook.world.obstacles.filter(function (obstacle) {
+          return Math.hypot(obstacle.x - tm.position.x, obstacle.z - tm.position.z) < 0.001;
+        }).length === machineSnapshot.colliders;
+    };
     teleport(hook, tm.position.x, tm.position.z);
+    const ringAtStartA = tm.parts.ring.rotation.y;
+    const offAtStart = tm.isOn === false && tm.parts.glow.visible === false &&
+      tm.parts.glow.material.opacity === 0 && ringAtStartA === 0;
     await sleep(600);
     check('noTriggerBelowTen',
       !fadeActive(doc) && !hyperspeedVisible(doc) && seasonLabel(doc) === seasonAtStart && hook.state.phase === 'playing',
       'phase=' + hook.state.phase + ' season=' + seasonLabel(doc));
+
+    // AC1: a fresh round has the machine off: no glow and a flat, still ring.
+    const ringAtStartB = tm.parts.ring.rotation.y;
+    check('machineOffAtStart',
+      offAtStart && ringAtStartB === 0 && tm.isOn === false &&
+        tm.parts.glow.visible === false && tm.parts.glow.material.opacity === 0 &&
+        tm.triggerRadius === 6 && sameMachine(),
+      'isOn=' + tm.isOn + ' glow=' + tm.parts.glow.visible +
+        ' opacity=' + tm.parts.glow.material.opacity +
+        ' ring=' + ringAtStartA + '->' + ringAtStartB +
+        ' triggerRadius=' + tm.triggerRadius);
 
     check('menuRestartLabelAtZero',
       doc.getElementById('btn-restart').textContent.trim() === 'Start på nytt',
@@ -246,6 +282,14 @@ async function run() {
     const firstEntity = hook.state.field.entities[0];
     teleport(hook, firstEntity.group.position.x + 2, firstEntity.group.position.z + 2);
     markAllFound(hook);
+    // AC3: the 10th find alone does not switch the machine on.
+    check('machineOffAtTenFoundBeforeDialog',
+      tm.isOn === false && tm.parts.glow.visible === false &&
+        tm.parts.ring.rotation.y === 0 &&
+        doc.getElementById('complete').classList.contains('hidden') &&
+        hook.state.phase === 'playing',
+      'isOn=' + tm.isOn + ' glow=' + tm.parts.glow.visible +
+        ' ring=' + tm.parts.ring.rotation.y + ' phase=' + hook.state.phase);
     win.dispatchEvent(new win.KeyboardEvent('keydown', { code: 'Escape', bubbles: true }));
     await sleep(250);
     const menu = doc.getElementById('menu');
@@ -266,6 +310,15 @@ async function run() {
       Boolean(restarted) && win.localStorage.getItem(seasonKey) === seasonBeforeRestart,
       'stored=' + win.localStorage.getItem(seasonKey) + ' before=' + seasonBeforeRestart);
     check('restartDisarmsTrigger', hook.state.triggerArmed === false, String(hook.state.triggerArmed));
+    // AC2/AC5: "Start på nytt" stays in the season and switches the machine off.
+    const offAfterRestart = await waitFor(function () {
+      return hook.state.phase === 'playing' && tm.isOn === false &&
+        tm.parts.glow.visible === false && tm.parts.ring.rotation.y === 0;
+    }, 15, 100);
+    check('machineOffAfterRestart',
+      Boolean(offAfterRestart) && sameMachine(),
+      'isOn=' + tm.isOn + ' glow=' + tm.parts.glow.visible +
+        ' ring=' + tm.parts.ring.rotation.y + ' same=' + sameMachine());
 
     // AC3: the completion dialog has a single green "Fortsett" button.
     markAllFound(hook);
@@ -279,6 +332,20 @@ async function run() {
       return button.offsetParent !== null;
     });
     check('completeDialogShown', Boolean(completeShown), 'phase=' + hook.state.phase);
+    // AC3 (second half): showing the dialog activates the machine immediately;
+    // the visuals follow inside the 1 s budget while the dialog is open.
+    const dialogOnImmediately = tm.isOn === true && !complete.classList.contains('hidden');
+    const ringDialogA = tm.parts.ring.rotation.y;
+    await sleep(450);
+    const ringDialogB = tm.parts.ring.rotation.y;
+    const dialogGlowLit = await waitFor(function () {
+      return tm.parts.glow.visible && tm.parts.glow.material.opacity > 0.2;
+    }, 12, 100);
+    check('machineOnWhenDialogAppears',
+      dialogOnImmediately && Boolean(dialogGlowLit) && ringDialogB !== ringDialogA,
+      'isOn=' + tm.isOn + ' glow=' + tm.parts.glow.visible +
+        ' opacity=' + tm.parts.glow.material.opacity.toFixed(3) +
+        ' ring=' + ringDialogA.toFixed(3) + '->' + ringDialogB.toFixed(3));
     check('completeSingleContinueButton',
       visibleButtons.length === 1 &&
         visibleButtons[0].id === 'btn-complete-continue' &&
@@ -307,9 +374,17 @@ async function run() {
     // AC6: returning to the machine after "Fortsett" advances the season once.
     doc.getElementById('btn-complete-continue').click();
     await waitFor(function () { return hook.state.phase === 'playing'; }, 50, 100);
+    // AC6: dismissing the dialog keeps the machine on while the player walks back.
+    const ringContinueA = tm.parts.ring.rotation.y;
+    const continueOn = tm.isOn === true && tm.parts.glow.visible === true;
     const previousSeason = seasonLabel(doc);
     teleport(hook, spawn.x, spawn.z + 25);
     await sleep(400);
+    const ringContinueB = tm.parts.ring.rotation.y;
+    check('machineOnAfterContinue',
+      continueOn && ringContinueB !== ringContinueA,
+      'isOn=' + tm.isOn + ' glow=' + tm.parts.glow.visible +
+        ' ring=' + ringContinueA.toFixed(3) + '->' + ringContinueB.toFixed(3));
     teleport(hook, tm.position.x, tm.position.z);
     const started = await waitFor(function () {
       return fadeActive(doc) || hyperspeedVisible(doc);
@@ -345,6 +420,19 @@ async function run() {
     const fade = doc.getElementById('transition-fade');
     check('fadeHiddenOrTransparent', Boolean(fadeFinished),
       'class=' + fade.className + ' opacity=' + win.getComputedStyle(fade).opacity);
+    // AC2/AC6: the new season starts with the machine off again and the HUD
+    // hint back to the machine hidden.
+    const offNextSeason = await waitFor(function () {
+      return hook.state.phase === 'playing' && tm.isOn === false &&
+        tm.parts.glow.visible === false && tm.parts.ring.rotation.y === 0;
+    }, 15, 100);
+    const hintHidden = doc.getElementById('hud-time-machine').classList.contains('hidden');
+    check('machineOffNextSeason',
+      Boolean(offNextSeason) && sameMachine() && hintHidden &&
+        doc.getElementById('hud-found').textContent.trim() === '0',
+      'isOn=' + tm.isOn + ' glow=' + tm.parts.glow.visible +
+        ' ring=' + tm.parts.ring.rotation.y + ' same=' + sameMachine() +
+        ' hintHidden=' + hintHidden);
   }
 
   // ---- F011: river source massif, source waterfall, outflow waterfall ----

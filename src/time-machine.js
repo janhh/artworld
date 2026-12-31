@@ -13,6 +13,15 @@ const STREAK_COUNT = 300;
 const STREAK_NEAR_Z = -3;
 const STREAK_FAR_Z = -92;
 
+// Seconds for the off→on (and on→off) visual ease. Kept well under one second
+// so the machine looks fully active by the time the completion dialog is read.
+const STATE_EASE_SECONDS = 0.8;
+// Time constant for settling the ring back to a full turn when switched off.
+const RING_SETTLE_TAU = 0.12;
+// Below this distance to a full turn the ring snaps to exactly 0 (flat).
+const RING_SNAP_RAD = 0.01;
+const TAU = Math.PI * 2;
+
 function makeGlowTexture() {
   const size = 128;
   const canvas = document.createElement('canvas');
@@ -147,6 +156,10 @@ export function createTimeMachine(scene, world) {
   glow.scale.setScalar(6.5);
   glow.position.y = 2.2;
 
+  // The machine starts switched off: the glow is hidden and the ring lies flat.
+  glowMaterial.opacity = 0;
+  glow.visible = false;
+
   group.add(base, booth, ring, orb, antenna, glow);
   scene.add(group);
 
@@ -156,6 +169,10 @@ export function createTimeMachine(scene, world) {
   let streaks = null;
   let streakSpeeds = null;
   let lastElapsed = 0;
+  // Machine state: `machineOn` flips immediately, `visualMix` eases the visuals.
+  let machineOn = false;
+  let visualMix = 0;
+  let ringAngle = 0;
 
   function startHyperspeed(camera) {
     if (streaks || !camera) return;
@@ -209,19 +226,41 @@ export function createTimeMachine(scene, world) {
     lastElapsed = 0;
   }
 
+  function setOn(on) {
+    // Idempotent: switching to the state the machine already has does nothing.
+    if (machineOn === Boolean(on)) return;
+    machineOn = Boolean(on);
+  }
+
   function update(elapsed, camera) {
-    // Gently spin the ring and pulse the glow so the machine reads as active.
-    ring.rotation.y = elapsed * 0.8;
-    orb.scale.setScalar(1 + Math.sin(elapsed * 3) * 0.08);
-    glowMaterial.opacity = 0.65 + Math.sin(elapsed * 2.2) * 0.18;
-
-    if (!streaks || !streakSpeeds) {
-      lastElapsed = elapsed;
-      return;
-    }
-
+    // One delta per frame, shared by the machine visuals and the streaks.
     const dt = lastElapsed === 0 ? 0 : Math.min(0.05, Math.max(0, elapsed - lastElapsed));
     lastElapsed = elapsed;
+
+    // Ease the visual mix towards the target state (~0.8 s, hard limit 1 s).
+    const targetMix = machineOn ? 1 : 0;
+    const mixStep = dt / STATE_EASE_SECONDS;
+    if (visualMix < targetMix) visualMix = Math.min(targetMix, visualMix + mixStep);
+    else if (visualMix > targetMix) visualMix = Math.max(targetMix, visualMix - mixStep);
+
+    // On: pulsing glow, spinning ring and orb pulse. Off: no glow, flat ring.
+    glowMaterial.opacity = visualMix * (0.65 + Math.sin(elapsed * 2.2) * 0.18);
+    glow.visible = visualMix > 0.01;
+    orb.scale.setScalar(1 + Math.sin(elapsed * 3) * 0.08 * visualMix);
+
+    if (machineOn) {
+      // The angle accumulates from the flat rest pose, so the ring visibly
+      // rises out of the off state instead of jumping to a time-based angle.
+      ringAngle += dt * 0.8 * visualMix;
+    } else if (visualMix > 0 || ringAngle !== 0) {
+      // Settle onto the nearest full turn, then hold exactly 0 (flat).
+      const restAngle = Math.round(ringAngle / TAU) * TAU;
+      ringAngle += (restAngle - ringAngle) * (1 - Math.exp(-dt / RING_SETTLE_TAU));
+      if (Math.abs(ringAngle - restAngle) < RING_SNAP_RAD) ringAngle = 0;
+    }
+    ring.rotation.y = ringAngle;
+
+    if (!streaks || !streakSpeeds) return;
     if (dt <= 0) return;
 
     const position = streaks.geometry.attributes.position;
@@ -259,6 +298,12 @@ export function createTimeMachine(scene, world) {
       footprintRadius,
     },
     update,
+    setOn,
+    get isOn() {
+      return machineOn;
+    },
+    // Exposed for the verification hook and future inspectors.
+    parts: { ring, glow },
     startHyperspeed,
     stopHyperspeed,
   };
