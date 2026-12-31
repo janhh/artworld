@@ -187,7 +187,7 @@ export function createWorld(scene, initialSeason = getSeason(DEFAULT_SEASON)) {
   const spawn = findSpawnPoint();
   const obstacles = [];
 
-  const { hemi, sun: sunLight } = buildLights(scene);
+  const { hemi, sun: sunLight, fill: fillLight } = buildLights(scene);
   const sky = buildSky(group);
   const sunSprite = buildSun(group);
   const water = buildWater(group);
@@ -260,6 +260,7 @@ export function createWorld(scene, initialSeason = getSeason(DEFAULT_SEASON)) {
   applySeason(initialSeason);
 
   return {
+    group,
     spawn,
     waterLevel: WATER_LEVEL,
     walkLimit: WALK_LIMIT,
@@ -268,6 +269,10 @@ export function createWorld(scene, initialSeason = getSeason(DEFAULT_SEASON)) {
     heightAt: terrainHeightAt,
     riverDistance: (x, z) => Math.abs(x - riverCenterX(z)),
     riverEnds: river.riverEnds,
+    sourceOpening: river.sourceOpening,
+    // The outdoor lights are dimmed while the player is inside the secret cave
+    // (F013) and restored on exit.
+    lights: { hemi, sun: sunLight, fill: fillLight },
     applySeason,
     // True while the season freezes water; read by the harness and any code
     // that wants to know whether the flow animation is running.
@@ -685,7 +690,7 @@ function buildRocks(parent, spawn, obstacles) {
  * flow strip. Only CanvasTextures are used, so no extra network resources load.
  * `seed` keeps the pattern deterministic; `alphaScale` softens the streaks.
  */
-function makeStreakTexture(seed, repeatX, repeatY, alphaScale = 1) {
+export function makeStreakTexture(seed, repeatX, repeatY, alphaScale = 1) {
   const size = 64;
   const canvas = document.createElement('canvas');
   canvas.width = size;
@@ -714,7 +719,7 @@ function makeStreakTexture(seed, repeatX, repeatY, alphaScale = 1) {
 }
 
 /** Soft radial alpha disc used by the foam, so its rim fades out. */
-function makeFoamTexture() {
+export function makeFoamTexture() {
   const size = 128;
   const canvas = document.createElement('canvas');
   canvas.width = size;
@@ -1065,6 +1070,20 @@ function buildRiverEnds(parent, obstacles) {
   sourceFoam.position.set(sourceX, WATER_LEVEL + 0.04, sourceZ);
   sourceFalls.add(sourceFoam);
 
+  // F013: a dark, unlit opening drawn just behind the lower part of the ribbon
+  // (and in front of the rock face), so the waterfall reads as falling in front
+  // of a cave mouth. Visual only: no collider or channel change.
+  const openingMaterial = new THREE.MeshBasicMaterial({
+    color: 0x05070a,
+    fog: false,
+    toneMapped: false,
+  });
+  const opening = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 4.2), openingMaterial);
+  opening.name = 'source-cave-opening';
+  opening.position.set(sourceX, WATER_LEVEL + 2.1, sourceZ + SOURCE_Z_SIGN * 0.06);
+  opening.rotation.y = SOURCE_Z_SIGN > 0 ? Math.PI : 0;
+  sourceFalls.add(opening);
+
   const outflowFalls = new THREE.Group();
   outflowFalls.name = 'outflow-falls';
   parent.add(outflowFalls);
@@ -1103,6 +1122,7 @@ function buildRiverEnds(parent, obstacles) {
     flowMaterial: flow.material,
     fallsTexture,
     fallsMaterial,
+    sourceOpening: opening,
     foamMeshes: [sourceFoam, outflowFoam],
   };
 }

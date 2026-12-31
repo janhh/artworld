@@ -860,6 +860,276 @@ async function run() {
     }
   }
 
+  // ---- F013: secret cave behind the source waterfall ----
+  if (playing && hook && hook.world) {
+    const world = hook.world;
+    const cave = hook.cave;
+    const tm = hook.timeMachine;
+    const sourceX = world.riverEnds.source.x;
+    const spawn = world.spawn;
+    const scene = hook.camera.parent;
+    const seasonIdOfLabel = function (label) {
+      return { 'Sommer': 'summer', 'Høst': 'autumn', 'Vinter': 'winter', 'Vår': 'spring' }[label] || 'summer';
+    };
+    const storedSeasonKey = 'artworld:season:' + EXPECTED_VERSION;
+
+    check('caveHookExposed',
+      Boolean(cave && cave.group && cave.trigger && cave.maze && cave.glassMachine) &&
+        cave.inCave === false && cave.walkLimit > 0,
+      cave ? 'group=' + (cave.group ? cave.group.name : 'missing') + ' walkLimit=' + cave.walkLimit : 'no cave hook');
+
+    if (cave && cave.group) {
+      // AC1: a dark opening behind the lower part of the source ribbon.
+      const sourceRibbonElement = scene.getObjectByName('source-falls-ribbon');
+      const opening = scene.getObjectByName('source-cave-opening');
+      let ribbonTopY = 0;
+      let ribbonZ = 0;
+      if (sourceRibbonElement) {
+        sourceRibbonElement.geometry.computeBoundingBox();
+        ribbonTopY = sourceRibbonElement.position.y + sourceRibbonElement.geometry.boundingBox.max.y;
+        ribbonZ = sourceRibbonElement.position.z;
+      }
+      let openingTopY = 0;
+      if (opening) {
+        opening.geometry.computeBoundingBox();
+        openingTopY = opening.position.y + opening.geometry.boundingBox.max.y;
+      }
+      const openingDark = Boolean(opening) && opening.material.color.getHex() <= 0x202020;
+      check('caveOpeningBehindRibbon',
+        Boolean(opening && sourceRibbonElement) &&
+          Math.abs(opening.position.x - sourceRibbonElement.position.x) <= 0.5 &&
+          opening.position.z > ribbonZ &&
+          openingTopY < ribbonTopY &&
+          openingDark,
+        opening && sourceRibbonElement
+          ? 'dx=' + (opening.position.x - sourceRibbonElement.position.x).toFixed(2) +
+            ' z=' + opening.position.z.toFixed(2) + ' ribbonZ=' + ribbonZ.toFixed(2) +
+            ' top=' + openingTopY.toFixed(2) + ' ribbonTop=' + ribbonTopY.toFixed(2) +
+            ' dark=' + openingDark
+          : 'opening or ribbon missing');
+
+      const seasonLabelAtEntry = seasonLabel(doc);
+      const seasonAtEntry = seasonIdOfLabel(seasonLabelAtEntry);
+      const foundAtEntry = doc.getElementById('hud-found').textContent.trim();
+      const machineOnAtEntry = tm.isOn;
+      const storedSeasonAtEntry = win.localStorage.getItem(storedSeasonKey);
+
+      // AC2: walking into the channel volume starts the hyperspeed + fade.
+      teleport(hook, sourceX, 193);
+      let overlaysSeen = false;
+      const transitionSeen = await waitFor(function () {
+        overlaysSeen = overlaysSeen || fadeActive(doc) || hyperspeedVisible(doc);
+        return hook.state.phase === 'transition';
+      }, 40, 50);
+      check('caveEntryTriggersFade', Boolean(transitionSeen) && overlaysSeen,
+        'phase=' + hook.state.phase + ' fade=' + fadeActive(doc) +
+          ' hyperspeed=' + hyperspeedVisible(doc));
+
+      // AC2 (second half): after the fade the player is inside the cave.
+      const entered = await waitFor(function () {
+        return cave.inCave === true && hook.state.phase === 'playing';
+      }, 120, 100);
+      check('cavePlayerInCave',
+        Boolean(entered) &&
+          Math.hypot(hook.controls.position.x, hook.controls.position.z) <= cave.walkLimit + 0.01,
+        'inCave=' + cave.inCave + ' phase=' + hook.state.phase +
+          ' at ' + Math.hypot(hook.controls.position.x, hook.controls.position.z).toFixed(2) +
+          ' m, walkLimit=' + cave.walkLimit);
+
+      // AC3: outdoor world hidden and unchanged (season, found set, machine).
+      const lights = world.lights ? [world.lights.hemi, world.lights.sun, world.lights.fill] : [];
+      const lightsDimmed = lights.length === 3 && lights.every(function (light) {
+        return light.intensity === 0;
+      });
+      check('caveOutdoorHiddenUntouched',
+        cave.inCave === true && world.group.visible === false && cave.group.visible === true &&
+          lightsDimmed &&
+          seasonLabel(doc) === seasonLabelAtEntry &&
+          doc.getElementById('hud-found').textContent.trim() === foundAtEntry &&
+          tm.isOn === machineOnAtEntry,
+        'worldVisible=' + world.group.visible + ' caveVisible=' + cave.group.visible +
+          ' lightsDimmed=' + lightsDimmed + ' season=' + seasonLabel(doc) +
+          ' found=' + doc.getElementById('hud-found').textContent.trim() + ' isOn=' + tm.isOn);
+
+      // Outdoor objects that are parented to the scene directly (characters and
+      // the time machine) must vanish together with world.group inside the cave.
+      const charGroup = scene.getObjectByName('characters');
+      const machineGroup = scene.getObjectByName('time-machine');
+      check('caveOutdoorObjectsHidden',
+        Boolean(charGroup) && charGroup.visible === false &&
+          Boolean(machineGroup) && machineGroup.visible === false,
+        'characters=' + (charGroup ? charGroup.visible : 'missing') +
+          ' timeMachine=' + (machineGroup ? machineGroup.visible : 'missing'));
+
+      // HUD hint: one short Norwegian line on the first entry only.
+      const hintText = doc.getElementById('season-toast').textContent.trim();
+      check('caveFirstEntryHint', hintText === 'Finn veien gjennom hulen', hintText);
+
+      // AC5: emissive gems in the four time-machine glow colours, on the walls
+      // and on the ceilings, with no point lights in the cave.
+      const allowedColours = ['7fd8ff', '1d6f9a', '65d4ff', 'e6fbff'];
+      const gemMeshes = Array.isArray(cave.gems) ? cave.gems : [];
+      const usedColours = [];
+      let foreignColours = 0;
+      let wallGems = 0;
+      let ceilingGems = 0;
+      for (const gem of gemMeshes) {
+        if (!gem.material || !gem.material.emissive || !gem.material.color) {
+          foreignColours += 1;
+          continue;
+        }
+        const emissive = gem.material.emissive.getHexString();
+        const surface = gem.material.color.getHexString();
+        if (allowedColours.indexOf(emissive) === -1 || allowedColours.indexOf(surface) === -1) {
+          foreignColours += 1;
+          continue;
+        }
+        if (usedColours.indexOf(emissive) === -1) usedColours.push(emissive);
+        if (gem.position.y > 2.5) ceilingGems += 1;
+        else if (gem.position.y >= 0.8) wallGems += 1;
+      }
+      check('caveGemsGlowColours',
+        gemMeshes.length >= 12 && foreignColours === 0 && usedColours.length === 4 &&
+          wallGems >= 4 && ceilingGems >= 4,
+        gemMeshes.length + ' gem(s) colours=' + usedColours.join(',') +
+          ' foreign=' + foreignColours + ' wall=' + wallGems + ' ceiling=' + ceilingGems);
+      let pointLights = 0;
+      let hemisphereLights = 0;
+      cave.group.traverse(function (object) {
+        if (object.isPointLight) pointLights += 1;
+        if (object.isHemisphereLight) hemisphereLights += 1;
+      });
+      check('caveLightBudget', pointLights === 0 && hemisphereLights >= 1,
+        'point=' + pointLights + ' hemisphere=' + hemisphereLights);
+
+      // AC4: the entrance wall is ice in winter and water in the other seasons.
+      const warmSeasonIds = ['summer', 'spring', 'autumn'];
+      cave.enter(hook.getSeason('winter'), machineOnAtEntry);
+      const winterKind = cave.entranceWall.userData.kind;
+      const iceMaterialId = cave.entranceWall.material.uuid;
+      const warmKinds = warmSeasonIds.map(function (id) {
+        cave.enter(hook.getSeason(id), machineOnAtEntry);
+        return cave.entranceWall.userData.kind;
+      });
+      const waterMaterialDifferent = cave.entranceWall.material.uuid !== iceMaterialId;
+      cave.enter(hook.getSeason(seasonAtEntry), machineOnAtEntry);
+      check('caveSeasonWallMatchesSeason',
+        winterKind === 'ice' &&
+          warmKinds.every(function (kind) { return kind === 'water'; }) &&
+          waterMaterialDifferent,
+        'winter=' + winterKind + ' warm=' + warmKinds.join(',') +
+          ' materialsDifferent=' + waterMaterialDifferent);
+
+      // AC6: a real maze with wall colliders and two or three dead ends, and a
+      // wall that actually stops the player.
+      const mazeCells = cave.maze.cells;
+      const exitCells = [
+        [Math.floor(cave.maze.cols / 2), 0],
+        [Math.floor(cave.maze.cols / 2), cave.maze.rows - 1],
+      ];
+      const isExitCell = function (cell) {
+        return exitCells.some(function (pair) {
+          return pair[0] === cell.col && pair[1] === cell.row;
+        });
+      };
+      const openCount = function (cell) {
+        return ['n', 'e', 's', 'w'].filter(function (key) {
+          return cell.links[key] === true;
+        }).length;
+      };
+      const deadEndCount = mazeCells.filter(function (cell) {
+        return openCount(cell) === 1 && !isExitCell(cell);
+      }).length;
+      const southEdge = Math.max.apply(null, mazeCells.map(function (cell) { return cell.z; })) +
+        cave.maze.cellSize / 2;
+      const southWall = cave.maze.wallColliders.filter(function (collider) {
+        return Math.abs(collider.z - southEdge) < 0.2 && collider.x > 3 && collider.x < 9;
+      })[0];
+      let blockedZ = 0;
+      if (southWall) {
+        hook.controls.position.set(southWall.x, 0, southEdge - 2.6);
+        hook.controls.velocity.set(0, 0, 0);
+        hook.controls.yaw = Math.PI; // face +z, towards the entrance wall
+        hook.controls.keys.add('KeyW');
+        for (let step = 0; step < 90; step += 1) hook.controls.update(1 / 60);
+        hook.controls.keys.delete('KeyW');
+        blockedZ = hook.controls.position.z;
+        hook.controls.position.set(cave.spawn.x, 0, cave.spawn.z);
+        hook.controls.velocity.set(0, 0, 0);
+        hook.controls.yaw = 0;
+      }
+      const stoppedByWall = Boolean(southWall) &&
+        blockedZ <= southWall.z - southWall.r - 0.7 + 0.06 &&
+        blockedZ >= southEdge - 2.6;
+      check('caveMazeWallsAndDeadEnds',
+        mazeCells.length === cave.maze.cols * cave.maze.rows &&
+          cave.maze.wallColliders.length >= 8 &&
+          deadEndCount >= 2 &&
+          stoppedByWall,
+        mazeCells.length + ' cells, ' + cave.maze.wallColliders.length + ' wall collider(s), ' +
+          deadEndCount + ' dead end(s), wall stop at z=' + blockedZ.toFixed(2) +
+          ' (wall z=' + southEdge.toFixed(2) + ')');
+
+      // AC7: the transparent glass machine mirrors the real machine's state
+      // captured at entry (both off and on).
+      const glass = cave.glassMachine;
+      const glassMeshes = [];
+      glass.group.traverse(function (object) {
+        if (object.isMesh) glassMeshes.push(object);
+      });
+      const transparentMeshes = glassMeshes.filter(function (mesh) {
+        return Boolean(mesh.material) && mesh.material.transparent === true &&
+          mesh.material.opacity < 0.7;
+      });
+      const snapshotMatches = glass.isOn === machineOnAtEntry;
+      cave.enter(hook.getSeason(seasonAtEntry), false);
+      const offMatches = glass.glow.visible === false && glass.ring.rotation.y === 0;
+      cave.enter(hook.getSeason(seasonAtEntry), true);
+      const onMatches = glass.glow.visible === true && glass.ring.rotation.y !== 0;
+      cave.enter(hook.getSeason(seasonAtEntry), machineOnAtEntry);
+      check('caveGlassMachineMirrorsState',
+        glassMeshes.length >= 5 && transparentMeshes.length >= 3 &&
+          snapshotMatches && offMatches && onMatches && glass.isOn === machineOnAtEntry,
+        glassMeshes.length + ' mesh(es), transparent=' + transparentMeshes.length +
+          ' snapshot=' + snapshotMatches + ' off=' + offMatches + ' on=' + onMatches);
+
+      // AC8: walking up to the glass machine returns to the exact spawn with
+      // the same season and found set, and no season transition.
+      hook.controls.position.set(glass.position.x, 0, glass.position.z + glass.exitRadius - 0.3);
+      hook.controls.velocity.set(0, 0, 0);
+      const exitStarted = await waitFor(function () {
+        return hook.state.phase === 'transition' || fadeActive(doc) || hyperspeedVisible(doc);
+      }, 40, 50);
+      const exitDone = await waitFor(function () {
+        return cave.inCave === false && hook.state.phase === 'playing' &&
+          hook.state.transition === 'idle';
+      }, 140, 100);
+      const spawnDistance = Math.hypot(
+        hook.controls.position.x - spawn.x,
+        hook.controls.position.z - spawn.z,
+      );
+      check('caveOutdoorObjectsRestored',
+        Boolean(exitDone) && Boolean(charGroup) && charGroup.visible === true &&
+          Boolean(machineGroup) && machineGroup.visible === true,
+        'characters=' + (charGroup ? charGroup.visible : 'missing') +
+          ' timeMachine=' + (machineGroup ? machineGroup.visible : 'missing'));
+      await sleep(2000);
+      const seasonAfterExit = seasonLabel(doc);
+      check('caveExitReturnsToSpawn',
+        Boolean(exitStarted) && Boolean(exitDone) && spawnDistance < 0.5 &&
+          seasonAfterExit === seasonLabelAtEntry &&
+          doc.getElementById('hud-found').textContent.trim() === foundAtEntry &&
+          world.group.visible === true && cave.group.visible === false &&
+          hook.state.phase === 'playing' && hook.state.transition === 'idle' &&
+          win.localStorage.getItem(storedSeasonKey) === storedSeasonAtEntry,
+        'distance=' + spawnDistance.toFixed(2) + ' season=' + seasonAfterExit +
+          ' (was ' + seasonLabelAtEntry + ') found=' +
+          doc.getElementById('hud-found').textContent.trim() + ' worldVisible=' +
+          world.group.visible + ' caveVisible=' + cave.group.visible +
+          ' phase=' + hook.state.phase + ' transition=' + hook.state.transition);
+    }
+  }
+
   const resources = win.performance.getEntriesByType('resource')
     .map(function (entry) { return entry.name; })
     .filter(function (name) { return name.indexOf(location.origin + '/') === 0; });

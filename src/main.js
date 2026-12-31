@@ -18,6 +18,7 @@ import {
   TIME_MACHINE_TRIGGER_RADIUS,
   createTimeMachine,
 } from './time-machine.js';
+import { CAVE_GLOW_COLOURS, createCave } from './cave.js';
 
 const dom = {
   canvas: document.getElementById('scene'),
@@ -90,10 +91,16 @@ let camera;
 let world;
 let controls;
 let timeMachine;
+let cave;
 let fadeHideTimer = 0;
 let transitionRun = 0;
 let elapsed = 0;
 let lastTime = 0;
+// Intensities of the outdoor lights before the cave dimmed them (F013).
+let savedLightIntensities = null;
+// Outdoor sky background colour saved while the cave is shown (F013).
+let savedSceneBackground = null;
+let caveHintShown = false;
 
 start();
 
@@ -123,16 +130,19 @@ async function start() {
   world = createWorld(scene, getSeason(currentSeasonId));
   updateSeasonUi(getSeason(currentSeasonId));
   timeMachine = createTimeMachine(scene, world);
+  cave = createCave({
+    glowColours: CAVE_GLOW_COLOURS,
+    sourceX: world.riverEnds.source.x,
+  });
+  scene.add(cave.group);
 
+  // One mutable options object: main.js swaps its fields when the player enters
+  // or leaves the cave (controls.js reads them on every update).
   controls = new FirstPersonControls(camera, dom.canvas, {
     heightAt: world.heightAt,
     waterLevel: world.waterLevel,
     walkLimit: world.walkLimit,
-    getColliders: () => {
-      const list = world.obstacles.slice();
-      if (state.field) list.push(...state.field.getColliders());
-      return list;
-    },
+    getColliders: outdoorColliders,
     onLockLost: () => {
       if (state.phase === 'playing') openMenu();
     },
@@ -218,9 +228,21 @@ function bindUi() {
     updateHud();
   });
 
-  // Klikk på selve verden kan gjenoppta musekontrollen.
-  dom.canvas.addEventListener('pointerdown', () => {
-    if (state.phase === 'playing' && !controls.pointerLocked) controls.requestPointerLock();
+  // A click on the world or a movement key re-acquires the mouse look.
+  // If the browser dropped pointer lock (for example on a window focus change),
+  // the next canvas click or movement key re-acquires it, so the player never
+  // has to click the browser window first.
+  const reacquirePointerLock = () => {
+    if (state.phase !== 'playing' || controls.touchMode) return;
+    if (!controls.pointerLocked) controls.requestPointerLock();
+  };
+  dom.canvas.addEventListener('pointerdown', reacquirePointerLock);
+  window.addEventListener('keydown', (event) => {
+    if (event.code === 'Escape') return;
+    const target = event.target;
+    const tag = target && target.tagName ? target.tagName : '';
+    if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA' || tag === 'BUTTON') return;
+    reacquirePointerLock();
   });
 
   window.addEventListener('keydown', (event) => {
@@ -263,6 +285,11 @@ async function startGame({ advanceSeason = false } = {}) {
   state.shownEntityId = null;
   // Every new round starts with the time machine switched off.
   timeMachine?.setOn(false);
+  // A restart while inside the secret cave returns to the outdoor world first.
+  if (cave?.inCave) {
+    cave.exit();
+    showOutdoorWorld();
+  }
 
   if (advanceSeason) {
     currentSeasonId = nextSeason(currentSeasonId);
@@ -393,6 +420,172 @@ function syncTouchControls() {
 }
 
 /* ------------------------------------------------------------------ */
+/* Hule bak fossen (F013)                                              */
+/* ------------------------------------------------------------------ */
+
+/** Colliders of the outdoor round: world obstacles plus the character field. */
+function outdoorColliders() {
+  const list = world.obstacles.slice();
+  if (state.field) list.push(...state.field.getColliders());
+  return list;
+}
+
+/** Points the controls back at the outdoor terrain and its walk limit. */
+function applyOutdoorControlsOptions() {
+  controls.options.heightAt = world.heightAt;
+  controls.options.waterLevel = world.waterLevel;
+  controls.options.walkLimit = world.walkLimit;
+  controls.options.getColliders = outdoorColliders;
+}
+
+/** Points the controls at the cave floor, its colliders and its small walk limit. */
+function applyCaveControlsOptions() {
+  controls.options.heightAt = cave.heightAt;
+  controls.options.waterLevel = cave.waterLevel;
+  controls.options.walkLimit = cave.walkLimit;
+  controls.options.getColliders = () => cave.colliders;
+}
+
+/** Dims the outdoor lights to zero and remembers the exact values to restore. */
+function dimOutdoorLights() {
+  const lights = world.lights;
+  if (!lights || savedLightIntensities) return;
+  savedLightIntensities = {
+    hemi: lights.hemi.intensity,
+    sun: lights.sun.intensity,
+    fill: lights.fill.intensity,
+  };
+  lights.hemi.intensity = 0;
+  lights.sun.intensity = 0;
+  lights.fill.intensity = 0;
+}
+
+/** Restores the outdoor light intensities captured on cave entry. */
+function restoreOutdoorLights() {
+  const lights = world.lights;
+  if (!lights || !savedLightIntensities) return;
+  lights.hemi.intensity = savedLightIntensities.hemi;
+  lights.sun.intensity = savedLightIntensities.sun;
+  lights.fill.intensity = savedLightIntensities.fill;
+  savedLightIntensities = null;
+}
+
+/** Remembers the outdoor sky background and switches it to cave darkness. */
+function saveSceneBackground() {
+  if (!scene || !scene.background || savedSceneBackground) return;
+  savedSceneBackground = scene.background.clone();
+  scene.background.set(0x05070a);
+}
+
+/** Puts the exact outdoor sky colour back when the cave is left. */
+function restoreSceneBackground() {
+  if (!scene || !savedSceneBackground) return;
+  scene.background.copy(savedSceneBackground);
+  savedSceneBackground = null;
+}
+
+/**
+ * All top-level outdoor object groups. The characters and the time machine
+ * live outside `world.group` (they are added to the scene directly), so they
+ * have to be hidden explicitly or they leak into the cave.
+ */
+function outdoorGroups() {
+  const groups = [world.group];
+  if (state.field) groups.push(state.field.group);
+  if (timeMachine) groups.push(timeMachine.group);
+  return groups.filter(Boolean);
+}
+
+/** Shows the outdoor world and hides the cave (also used by a restart). */
+function showOutdoorWorld() {
+  cave.group.visible = false;
+  for (const group of outdoorGroups()) group.visible = true;
+  restoreOutdoorLights();
+  restoreSceneBackground();
+  applyOutdoorControlsOptions();
+}
+
+/** Hides the outdoor world and shows the cave. */
+function showCaveWorld() {
+  for (const group of outdoorGroups()) group.visible = false;
+  cave.group.visible = true;
+  dimOutdoorLights();
+  // The season sky colour belongs to the outdoor world; inside the cave the
+  // background must stay dark so no daylight leaks through the rock.
+  saveSceneBackground();
+  applyCaveControlsOptions();
+}
+
+/** Entry trigger: the wadeable channel volume in front of the waterfall. */
+function checkCaveEntry() {
+  if (!cave || cave.inCave) return;
+  if (state.phase !== 'playing' || state.transition !== 'idle') return;
+  if (!cave.trigger.contains(controls.position.x, controls.position.z)) return;
+  enterCave();
+}
+
+/** Exit trigger: the player comes within the exit radius of the glass machine. */
+function checkCaveExit() {
+  if (!cave || !cave.inCave) return;
+  if (state.phase !== 'playing' || state.transition !== 'idle') return;
+  const machine = cave.glassMachine.position;
+  const distance = Math.hypot(
+    controls.position.x - machine.x,
+    controls.position.z - machine.z,
+  );
+  if (distance > cave.glassMachine.exitRadius) return;
+  exitCave();
+}
+
+/** Hyperspeed + fade, then the cave with the player at its entrance. */
+function enterCave() {
+  if (!cave || cave.inCave) return;
+  const season = getSeason(currentSeasonId);
+  const machineOn = timeMachine ? timeMachine.isOn : false;
+
+  runTransition(async () => {
+    cave.enter(season, machineOn);
+    showCaveWorld();
+    // Reset after the options swap so the clamp uses the cave walk limit.
+    controls.reset(cave.spawn);
+    state.phase = 'playing';
+    controls.setEnabled(true);
+    // Best effort: the lock normally survives the fade, but re-request it when
+    // the browser dropped it during the transition.
+    if (!controls.touchMode) controls.requestPointerLock();
+    showCaveHint();
+    updateHud();
+  });
+}
+
+/**
+ * Hyperspeed + fade, then the outdoor world with the player back at the exact
+ * spawn. No startGame(): the season and the found set stay untouched.
+ */
+function exitCave() {
+  if (!cave || !cave.inCave) return;
+
+  runTransition(async () => {
+    cave.exit();
+    showOutdoorWorld();
+    // Reset after the options swap so the clamp uses the outdoor walk limit.
+    controls.reset(world.spawn);
+    state.phase = 'playing';
+    controls.setEnabled(true);
+    // Best effort: keep the mouse look working after the fade back.
+    if (!controls.touchMode) controls.requestPointerLock();
+    updateHud();
+  });
+}
+
+/** One short Norwegian HUD line on the first cave entry only. */
+function showCaveHint() {
+  if (caveHintShown) return;
+  caveHintShown = true;
+  showToast('Finn veien gjennom hulen');
+}
+
+/* ------------------------------------------------------------------ */
 /* Seasons                                                             */
 /* ------------------------------------------------------------------ */
 
@@ -402,10 +595,15 @@ function updateSeasonUi(season) {
 }
 
 function showSeasonToast(season) {
+  showToast(season.label);
+}
+
+/** Shows a short centred toast line (season label or a one-time cave hint). */
+function showToast(text) {
   window.clearTimeout(seasonToastTimer);
   window.clearTimeout(seasonToastHideTimer);
 
-  dom.seasonToast.textContent = season.label;
+  dom.seasonToast.textContent = text;
   dom.seasonToast.classList.remove('hidden');
   dom.seasonToast.classList.remove('show');
   // Force a reflow so the entrance transition also runs on back-to-back rounds.
@@ -440,6 +638,13 @@ function updateHud() {
 }
 
 function updateProximity() {
+  // Inside the secret cave the outdoor characters and the time machine are out
+  // of reach: only the glass-machine exit trigger is checked.
+  if (cave?.inCave) {
+    checkCaveExit();
+    return;
+  }
+
   // Hysteresis: keep showing the current drawing until it has clearly left (HIDE_RADIUS).
   const near = state.field.nearest(controls.position, state.shownEntityId);
 
@@ -482,6 +687,10 @@ function updateProximity() {
   if (state.pendingCompletion && hasLeftCompletingCharacter(near)) {
     completeGame();
   }
+
+  // F013: walking into the channel volume in front of the waterfall enters the
+  // secret cave.
+  checkCaveEntry();
 }
 
 /** True once the window is closed or the completing character is out of reach. */
@@ -511,7 +720,8 @@ function delay(ms) {
  * an accidental transition at spawn or right after a new round.
  */
 function checkTimeMachine() {
-  if (state.phase !== 'playing' || state.transition !== 'idle' || !state.field || !timeMachine) return;
+  if (state.phase !== 'playing' || state.transition !== 'idle' || cave?.inCave) return;
+  if (!state.field || !timeMachine) return;
 
   const total = state.field.total;
   if (state.field.foundCount < total) {
@@ -534,8 +744,8 @@ function checkTimeMachine() {
   }
 }
 
-/** Runs hyperspeed → fade to black → next season → fade back in. */
-async function startTransition() {
+/** Runs hyperspeed → fade to black → `after()` → fade back in. */
+async function runTransition(after) {
   if (state.transition !== 'idle' || state.phase !== 'playing') return;
 
   state.transition = 'hyperspeed';
@@ -545,7 +755,10 @@ async function startTransition() {
   dom.complete.classList.add('hidden');
   dom.drawingWindow.classList.add('hidden');
   dom.hudTimeMachine.classList.add('hidden');
-  if (document.pointerLockElement) document.exitPointerLock();
+  // Pointer lock is deliberately kept across the fade: releasing it here made
+  // the mouse look die on every transition (cave entry and exit, season change)
+  // until the player clicked the browser window again. The controls are simply
+  // disabled, so stray mouse motion cannot move the camera mid-fade.
 
   timeMachine.startHyperspeed(camera);
   dom.hyperspeed.classList.remove('hidden');
@@ -562,7 +775,7 @@ async function startTransition() {
     dom.transitionFade.classList.add('active');
     await delay(650);
     if (run !== transitionRun) return;
-    await startGame({ advanceSeason: true });
+    await after();
   })();
 
   // Hard deadline: the visual transition must never hold input hostage.
@@ -579,13 +792,18 @@ async function startTransition() {
     dom.btnStart.disabled = false;
     state.phase = 'start';
   } else if (state.phase === 'transition') {
-    // The deadline won before startGame began; return to normal play.
+    // The deadline won before the post-fade action began; return to normal play.
     state.phase = 'playing';
     controls.setEnabled(true);
     updateHud();
   }
 
   endTransition();
+}
+
+/** Season transition at the time machine: unchanged behaviour. */
+function startTransition() {
+  return runTransition(() => startGame({ advanceSeason: true }));
 }
 
 /** Hides the transition layers and clears the transition state. */
@@ -624,6 +842,7 @@ function tick(now) {
   }
 
   timeMachine?.update(elapsed, camera);
+  cave?.update(elapsed);
   renderer.render(scene, camera);
 }
 
@@ -641,6 +860,7 @@ function installVerificationHook() {
     camera,
     controls,
     timeMachine,
+    cave,
     getSeason,
     updateHud,
     openMenu,
