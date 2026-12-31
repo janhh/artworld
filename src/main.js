@@ -537,6 +537,20 @@ function checkCaveExit() {
   exitCave();
 }
 
+/**
+ * F014 hazard: touching the blind die in the maze sends the player straight
+ * back to the cave spawn (waterfall behind them). No transition, no phase or
+ * season change: the die is a local reset, not a trip through time.
+ */
+function checkCaveDie() {
+  if (!cave || !cave.inCave || !cave.die) return;
+  if (state.phase !== 'playing' || state.transition !== 'idle') return;
+  if (!cave.die.touches(controls.position.x, controls.position.z)) return;
+  controls.reset(cave.spawn);
+  if (!controls.touchMode) controls.requestPointerLock();
+  showToast('Terningen traff deg – tilbake til start');
+}
+
 /** Hyperspeed + fade, then the cave with the player at its entrance. */
 function enterCave() {
   if (!cave || cave.inCave) return;
@@ -639,9 +653,11 @@ function updateHud() {
 
 function updateProximity() {
   // Inside the secret cave the outdoor characters and the time machine are out
-  // of reach: only the glass-machine exit trigger is checked.
+  // of reach: only the glass-machine exit trigger and the roaming die are
+  // checked.
   if (cave?.inCave) {
     checkCaveExit();
+    checkCaveDie();
     return;
   }
 
@@ -842,7 +858,7 @@ function tick(now) {
   }
 
   timeMachine?.update(elapsed, camera);
-  cave?.update(elapsed);
+  cave?.update(elapsed, dt);
   renderer.render(scene, camera);
 }
 

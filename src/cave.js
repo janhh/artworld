@@ -14,6 +14,7 @@ import * as THREE from 'three';
 // The same CanvasTextures the outdoor waterfall uses, so the entrance seen
 // from inside reads as the falls (no extra image files are loaded).
 import { makeFoamTexture, makeStreakTexture } from './world.js';
+import { createCaveDie } from './cave-die.js';
 
 // The four glow colours used by the time machine (see src/time-machine.js).
 export const CAVE_GLOW_COLOURS = [0x7fd8ff, 0x1d6f9a, 0x65d4ff, 0xe6fbff];
@@ -483,6 +484,22 @@ export function createCave({ glowColours = CAVE_GLOW_COLOURS, sourceX = 0 } = {}
   const backGem = addGem(2.3, 1.9, CHAMBER_BACK_Z + WALL_THICKNESS / 2 + 0.06, 2);
   backGem.rotation.set(Math.PI / 2, 0, 0);
 
+  /* --------------------------- Die entity ---------------------------- */
+
+  // The blind die (F014) roams the maze only. It gets the internal cells (with
+  // live links) and its own seeded PRNG, so the maze layout stays unchanged.
+  const die = createCaveDie({
+    cells,
+    cols: COLS,
+    rows: ROWS,
+    cellSize: CELL,
+    centreCol: CENTRE_COL,
+    hallZ: ENTRANCE_Z,
+    chamberZ: CHAMBER_Z,
+    seed: 0xd1ce5eed,
+  });
+  group.add(die.group);
+
   /* --------------------------- Entrance wall -------------------------- */
 
   // Seen from inside, the entrance must read as the waterfall the player just
@@ -698,13 +715,15 @@ export function createCave({ glowColours = CAVE_GLOW_COLOURS, sourceX = 0 } = {}
     glassGlow.visible = glassOn;
     glassGlowMaterial.opacity = glassOn ? 0.7 : 0;
     glassRing.rotation.y = glassOn ? 2.4 : 0;
+
+    die.reset();
   }
 
   function exit() {
     inCave = false;
   }
 
-  function update(elapsed) {
+  function update(elapsed, dt = 0) {
     // A slow pulse keeps the gems alive without any extra lights.
     gemMaterials.forEach((material, index) => {
       material.emissiveIntensity = 1.35 + Math.sin(elapsed * 1.6 + index * 1.3) * 0.3;
@@ -715,6 +734,8 @@ export function createCave({ glowColours = CAVE_GLOW_COLOURS, sourceX = 0 } = {}
     if (inCave && !frozenWater) {
       waterStreakTexture.offset.y = (elapsed * 0.35) % 1;
     }
+    // The die only roams while the player is inside the cave.
+    if (inCave) die.update(dt);
   }
 
   const deadEnds = cells
@@ -764,5 +785,6 @@ export function createCave({ glowColours = CAVE_GLOW_COLOURS, sourceX = 0 } = {}
     },
     entranceWall,
     gems,
+    die,
   };
 }

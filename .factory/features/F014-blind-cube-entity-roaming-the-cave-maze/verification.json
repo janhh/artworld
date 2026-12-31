@@ -1,0 +1,7 @@
+{
+  "schema_version": 1,
+  "profiles": [
+    { "name": "static", "action": "use" },
+    { "name": "browser", "action": "use" }
+  ]
+}

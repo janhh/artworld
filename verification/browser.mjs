@@ -1093,6 +1093,334 @@ async function run() {
         glassMeshes.length + ' mesh(es), transparent=' + transparentMeshes.length +
           ' snapshot=' + snapshotMatches + ' off=' + offMatches + ' on=' + onMatches);
 
+      // ---- F014: the blind die that roams the maze ----
+      {
+        const die = cave.die;
+        const dieBox = die && die.cube;
+        const dieCells = cave.maze.cells;
+        const dieCellSize = cave.maze.cellSize;
+        const entranceCol = Math.floor(cave.maze.cols / 2);
+        const exitRow = cave.maze.rows - 1;
+        const cellKey = function (cell) { return cell.col + ',' + cell.row; };
+        const cellAt = function (col, row) {
+          return dieCells.filter(function (cell) {
+            return cell.col === col && cell.row === row;
+          })[0];
+        };
+        const qMul = function (a, b) {
+          return {
+            x: a.w * b.x + a.x * b.w + a.y * b.z - a.z * b.y,
+            y: a.w * b.y - a.x * b.z + a.y * b.w + a.z * b.x,
+            z: a.w * b.z + a.x * b.y - a.y * b.x + a.z * b.w,
+            w: a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z,
+          };
+        };
+        const qConj = function (a) { return { x: -a.x, y: -a.y, z: -a.z, w: a.w }; };
+        const qOf = function () {
+          return {
+            x: dieBox.quaternion.x,
+            y: dieBox.quaternion.y,
+            z: dieBox.quaternion.z,
+            w: dieBox.quaternion.w,
+          };
+        };
+        const qAngleAxis = function (q) {
+          const w = Math.min(1, Math.abs(q.w));
+          const angle = 2 * Math.acos(w);
+          const s = Math.sqrt(Math.max(0, 1 - w * w));
+          return { angle: angle, axis: s < 1e-6 ? [0, 0, 0] : [q.x / s, q.y / s, q.z / s] };
+        };
+        const qRotate = function (q, v) {
+          const r = qMul(qMul(q, { x: v[0], y: v[1], z: v[2], w: 0 }), qConj(q));
+          return [r.x, r.y, r.z];
+        };
+        const allowedDieColours = ['7fd8ff', '1d6f9a', '65d4ff', 'e6fbff'];
+
+        // AC1 + AC2: the hook exposes a crystal cube with six flat faces,
+        // resting flat on a maze cell centre two or more rows into the maze.
+        const dieMaterial = dieBox && dieBox.material;
+        const dieParams = dieBox && dieBox.geometry ? dieBox.geometry.parameters : null;
+        const dieColour = dieMaterial && dieMaterial.color ? dieMaterial.color.getHexString() : '';
+        const dieEmissive = dieMaterial && dieMaterial.emissive ? dieMaterial.emissive.getHexString() : '';
+        const dieShapeOk = Boolean(dieParams) && dieParams.width >= 1.6 &&
+          dieParams.height >= 1.6 && dieParams.depth >= 1.6;
+        const dieMaterialOk = Boolean(dieMaterial) &&
+          allowedDieColours.indexOf(dieColour) !== -1 &&
+          allowedDieColours.indexOf(dieEmissive) !== -1 &&
+          Math.abs(dieMaterial.emissiveIntensity - 1.4) < 0.05 &&
+          Math.abs(dieMaterial.roughness - 0.35) < 1e-6 &&
+          Math.abs(dieMaterial.metalness - 0.1) < 1e-6 &&
+          dieMaterial.flatShading === true;
+        const dieCell = die ? die.cell : null;
+        const dieAtCellCentre = die ? dieCells.filter(function (cell) {
+          return Math.abs(cell.x - die.group.position.x) < 0.01 &&
+            Math.abs(cell.z - die.group.position.z) < 0.01;
+        })[0] : null;
+        const dieFlat = Boolean(die) && Math.abs(die.group.position.y) < 1e-6 &&
+          Math.abs(die.cube.position.y - die.size / 2) < 1e-6;
+        check('caveDieHookExposed',
+          Boolean(die && dieBox && dieBox.isMesh) && dieShapeOk && dieMaterialOk &&
+            die.group.parent === cave.group && dieFlat &&
+            Boolean(dieAtCellCentre) && dieCell.row >= 1 && dieCell.row <= exitRow,
+          die ? 'size=' + (dieParams ? dieParams.width : '?') + ' colour=' + dieColour +
+            '/' + dieEmissive + ' parent=' + (die.group.parent === cave.group) +
+            ' flat=' + dieFlat + ' cell=' + dieCell.col + ',' + dieCell.row
+            : 'no cave.die hook');
+
+        // AC1: 21 pips, standard 1-6 layout, opposite faces summing to 7.
+        const pipFaces = { 'x+': 0, 'x-': 0, 'y+': 0, 'y-': 0, 'z+': 0, 'z-': 0 };
+        const pips = die ? die.pips : [];
+        let pipMaterialsOk = pips.length > 0;
+        for (const pip of pips) {
+          if (!pip.material || !pip.material.emissive ||
+              pip.material.emissive.getHex() !== 0 ||
+              !pip.material.color || pip.material.color.getHex() > 0x202020 ||
+              pip.parent !== dieBox) {
+            pipMaterialsOk = false;
+          }
+          const px = pip.position.x;
+          const py = pip.position.y;
+          const pz = pip.position.z;
+          const ax = Math.abs(px);
+          const ay = Math.abs(py);
+          const az = Math.abs(pz);
+          if (ax >= ay && ax >= az) pipFaces[px > 0 ? 'x+' : 'x-'] += 1;
+          else if (ay >= az) pipFaces[py > 0 ? 'y+' : 'y-'] += 1;
+          else pipFaces[pz > 0 ? 'z+' : 'z-'] += 1;
+        }
+        const pipCounts = Object.keys(pipFaces).map(function (key) {
+          return pipFaces[key];
+        }).sort(function (a, b) { return a - b; });
+        const pipCountsOk = pipCounts.join(',') === '1,2,3,4,5,6';
+        const oppositeOk = pipFaces['x+'] + pipFaces['x-'] === 7 &&
+          pipFaces['y+'] + pipFaces['y-'] === 7 &&
+          pipFaces['z+'] + pipFaces['z-'] === 7;
+        check('caveDieFacesHavePips',
+          Boolean(dieBox) && pips.length === 21 && pipCountsOk && oppositeOk && pipMaterialsOk,
+          pips.length + ' pip(s) faces=' + Object.keys(pipFaces).map(function (key) {
+            return key + ':' + pipFaces[key];
+          }).join(' ') + ' dark=' + pipMaterialsOk);
+
+        // AC3: two 180 s simulations with the player in different places must
+        // produce the same cell sequence (the die never reads the player), with
+        // 1-3 cell moves along links and rests in between, inside the maze only.
+        const validDieCells = {};
+        for (const cell of dieCells) validDieCells[cellKey(cell)] = cell;
+        const simulateDie = function (playerX, playerZ) {
+          cave.enter(hook.getSeason(seasonAtEntry), machineOnAtEntry);
+          hook.controls.position.set(playerX, 0, playerZ);
+          hook.controls.velocity.set(0, 0, 0);
+          const visited = [cellKey(die.cell)];
+          const moves = [];
+          let moveLength = 0;
+          let restFrames = 0;
+          let previousState = die.state;
+          for (let step = 0; step < 180 * 60; step += 1) {
+            const before = cellKey(die.cell);
+            die.update(1 / 60);
+            const after = cellKey(die.cell);
+            if (after !== before) {
+              moveLength += 1;
+              visited.push(after);
+            }
+            if (die.state === 'rest') restFrames += 1;
+            if (previousState === 'tumble' && die.state === 'rest') {
+              moves.push(moveLength);
+              moveLength = 0;
+            }
+            previousState = die.state;
+          }
+          return { visited: visited, moves: moves, restFrames: restFrames };
+        };
+        const blindRunA = simulateDie(cave.spawn.x, cave.spawn.z);
+        const blindRunB = simulateDie(0, -18);
+        const blindCellsOk = blindRunA.visited.every(function (key) {
+          return validDieCells[key] !== undefined;
+        });
+        const blindMovesOk = blindRunA.moves.length >= 2 && blindRunA.moves.every(function (length) {
+          return length >= 1 && length <= 3;
+        });
+        const blindRestsOk = blindRunA.restFrames > 180 * 60 * 0.3;
+        const blindIdentical = blindRunA.visited.join(' ') === blindRunB.visited.join(' ');
+        check('caveDieBlindRandomWalk',
+          blindCellsOk && blindMovesOk && blindRestsOk && blindIdentical &&
+            blindRunA.visited.length > 10,
+          blindRunA.visited.length + ' cells, ' + blindRunA.moves.length + ' move(s) of ' +
+            (blindRunA.moves.length ? blindRunA.moves.join('/') : 'none') +
+            ' in maze=' + blindCellsOk + ' identical=' + blindIdentical +
+            ' restFrames=' + blindRunA.restFrames);
+
+        // AC4: placed on the entrance cell, the die backs away to at least two
+        // cells of path distance within six seconds.
+        const distanceMap = new Map();
+        const entranceCell = cellAt(entranceCol, 0);
+        const distanceDirs = { n: [0, -1], e: [1, 0], s: [0, 1], w: [-1, 0] };
+        const oppositeDir = { n: 's', s: 'n', e: 'w', w: 'e' };
+        distanceMap.set(entranceCell, 0);
+        const distanceQueue = [entranceCell];
+        while (distanceQueue.length > 0) {
+          const current = distanceQueue.shift();
+          for (const dir of ['n', 'e', 's', 'w']) {
+            if (!current.links[dir]) continue;
+            const next = cellAt(current.col + distanceDirs[dir][0], current.row + distanceDirs[dir][1]);
+            if (!next || !next.links[oppositeDir[dir]] || distanceMap.has(next)) continue;
+            distanceMap.set(next, distanceMap.get(current) + 1);
+            distanceQueue.push(next);
+          }
+        }
+        const mazeDistance = function (cell) {
+          const found = distanceMap.get(cellAt(cell.col, cell.row));
+          return found === undefined ? Infinity : found;
+        };
+        cave.enter(hook.getSeason(seasonAtEntry), machineOnAtEntry);
+        die.place(entranceCol, 0);
+        const retreatStart = mazeDistance(die.cell);
+        let retreatReachedAt = null;
+        for (let step = 0; step < 6 * 60; step += 1) {
+          die.update(1 / 60);
+          if (mazeDistance(die.cell) >= 2) {
+            retreatReachedAt = (step + 1) / 60;
+            break;
+          }
+        }
+        check('caveDieRetreatsFromEntrance',
+          retreatStart === 0 && retreatReachedAt !== null && retreatReachedAt <= 6,
+          'start distance=' + retreatStart + ' reached >=2 at t=' +
+            (retreatReachedAt === null ? 'never' : retreatReachedAt.toFixed(2) + ' s'));
+
+        // AC5: one step is a 90 degree turn about the leading bottom edge
+        // (axis perpendicular to travel) and ends flat on the next cell centre.
+        cave.enter(hook.getSeason(seasonAtEntry), machineOnAtEntry);
+        let tumbleQuat = null;
+        let tumbleDir = null;
+        let tumbleStartCell = null;
+        let tumbleHalf = null;
+        let tumbleEnd = null;
+        let tumblePrevProgress = 0;
+        for (let step = 0; step < 1200 && !tumbleEnd; step += 1) {
+          const wasRest = die.state === 'rest';
+          const beforeQuat = qOf();
+          const beforeCell = cellAt(die.cell.col, die.cell.row);
+          const progress = die.stepProgress;
+          die.update(1 / 60);
+          if (wasRest && die.state === 'tumble') {
+            tumbleQuat = beforeQuat;
+            tumbleDir = die.stepDirection;
+            tumbleStartCell = beforeCell;
+          }
+          if (tumbleQuat && !tumbleHalf && die.state === 'tumble' && die.stepProgress >= 0.5) {
+            tumbleHalf = { quat: qOf(), progress: die.stepProgress };
+          }
+          if (tumbleQuat && !tumbleEnd && tumblePrevProgress > 0.8 &&
+              (die.state === 'rest' || die.stepProgress < 0.3)) {
+            tumbleEnd = {
+              quat: qOf(),
+              cell: cellAt(die.cell.col, die.cell.row),
+              position: { x: die.group.position.x, z: die.group.position.z },
+              localY: die.cube.position.y,
+            };
+          }
+          tumblePrevProgress = progress;
+        }
+        let tumbleOk = false;
+        let tumbleDetail = 'no tumble observed';
+        if (tumbleQuat && tumbleEnd && tumbleStartCell && tumbleEnd.cell) {
+          const dx = tumbleEnd.cell.x - tumbleStartCell.x;
+          const dz = tumbleEnd.cell.z - tumbleStartCell.z;
+          const length = Math.hypot(dx, dz);
+          const expectedAxis = [dz / length, 0, -dx / length];
+          const relFull = qAngleAxis(qMul(tumbleEnd.quat, qConj(tumbleQuat)));
+          const fullAxisDot = relFull.axis[0] * expectedAxis[0] +
+            relFull.axis[1] * expectedAxis[1] + relFull.axis[2] * expectedAxis[2];
+          const relHalf = tumbleHalf
+            ? qAngleAxis(qMul(tumbleHalf.quat, qConj(tumbleQuat)))
+            : { angle: NaN, axis: [0, 0, 0] };
+          const halfAxisDot = relHalf.axis[0] * expectedAxis[0] +
+            relHalf.axis[2] * expectedAxis[2];
+          const flatUp = qRotate(tumbleEnd.quat, [0, 1, 0]);
+          const flat = Math.max(Math.abs(flatUp[0]), Math.abs(flatUp[1]), Math.abs(flatUp[2])) > 0.999;
+          const endCentreOk = Math.hypot(
+            tumbleEnd.position.x - tumbleEnd.cell.x,
+            tumbleEnd.position.z - tumbleEnd.cell.z,
+          ) <= 0.05 && Math.abs(tumbleEnd.localY - die.size / 2) <= 0.05;
+          const adjacent = Math.abs(tumbleStartCell.col - tumbleEnd.cell.col) +
+            Math.abs(tumbleStartCell.row - tumbleEnd.cell.row) === 1;
+          tumbleOk = adjacent && endCentreOk && flat &&
+            Math.abs(relFull.angle - Math.PI / 2) < 0.02 && fullAxisDot > 0.99 &&
+            Math.abs(relHalf.angle - Math.PI / 4) < 0.02 && halfAxisDot > 0.99;
+          tumbleDetail = 'dir=' + tumbleDir + ' cell=' + tumbleStartCell.col + ',' +
+            tumbleStartCell.row + '->' + tumbleEnd.cell.col + ',' + tumbleEnd.cell.row +
+            ' angle=' + relFull.angle.toFixed(3) + ' half=' + relHalf.angle.toFixed(3) +
+            ' axisDot=' + fullAxisDot.toFixed(3) + '/' + halfAxisDot.toFixed(3) +
+            ' flat=' + flat + ' centre=' + endCentreOk;
+        }
+        check('caveDieTumbles', tumbleOk, tumbleDetail);
+
+        // AC6: walking into the resting die resets the player to the cave spawn
+        // (the die placed one cell west of the entrance), with no transition.
+        cave.enter(hook.getSeason(seasonAtEntry), machineOnAtEntry);
+        die.place(entranceCol - 1, 0);
+        hook.controls.position.set(cellAt(entranceCol, 0).x, 0, cellAt(entranceCol, 0).z);
+        hook.controls.velocity.set(0, 0, 0);
+        hook.controls.yaw = Math.PI / 2; // face -x, towards the die
+        hook.controls.keys.add('KeyW');
+        const dieX = die.position.x;
+        let hitMinX = hook.controls.position.x;
+        let hitReachedSpawn = false;
+        for (let frame = 0; frame < 60; frame += 1) {
+          await sleep(16);
+          hitMinX = Math.min(hitMinX, hook.controls.position.x);
+          if (Math.hypot(hook.controls.position.x - cave.spawn.x,
+            hook.controls.position.z - cave.spawn.z) < 0.3) {
+            hitReachedSpawn = true;
+            break;
+          }
+        }
+        hook.controls.keys.delete('KeyW');
+        const hitToast = doc.getElementById('season-toast').textContent.trim();
+        check('caveDieHitKnocksBackToSpawn',
+          hitReachedSpawn && hitMinX > dieX &&
+            cave.inCave === true && hook.state.phase === 'playing' &&
+            hook.state.transition === 'idle' &&
+            hitToast === 'Terningen traff deg – tilbake til start',
+          'reachedSpawn=' + hitReachedSpawn + ' minX=' + hitMinX.toFixed(2) +
+            ' dieX=' + dieX.toFixed(2) + ' inCave=' + cave.inCave +
+            ' phase=' + hook.state.phase + ' transition=' + hook.state.transition +
+            ' toast="' + hitToast + '"');
+
+        // AC7: the entrance hall and the chamber are safe zones; standing in
+        // them for two seconds never moves the player.
+        cave.enter(hook.getSeason(seasonAtEntry), machineOnAtEntry);
+        die.place(entranceCol, 0);
+        hook.controls.position.set(cave.spawn.x, 0, cave.spawn.z);
+        hook.controls.velocity.set(0, 0, 0);
+        const safeSpawnBefore = { x: hook.controls.position.x, z: hook.controls.position.z };
+        await sleep(2000);
+        const safeSpawnMoved = Math.hypot(
+          hook.controls.position.x - safeSpawnBefore.x,
+          hook.controls.position.z - safeSpawnBefore.z,
+        );
+        die.place(entranceCol, exitRow);
+        hook.controls.position.set(0, 0, -16.1);
+        hook.controls.velocity.set(0, 0, 0);
+        const safeChamberBefore = { x: hook.controls.position.x, z: hook.controls.position.z };
+        await sleep(2000);
+        const safeChamberMoved = Math.hypot(
+          hook.controls.position.x - safeChamberBefore.x,
+          hook.controls.position.z - safeChamberBefore.z,
+        );
+        check('caveDieSafeZones',
+          safeSpawnMoved < 0.05 && safeChamberMoved < 0.05 &&
+            cave.inCave === true && hook.state.phase === 'playing' &&
+            hook.state.transition === 'idle',
+          'spawn moved=' + safeSpawnMoved.toFixed(3) +
+            ' chamber moved=' + safeChamberMoved.toFixed(3) +
+            ' inCave=' + cave.inCave + ' phase=' + hook.state.phase);
+
+        // Leave the die at its deterministic start cell for the exit check.
+        die.reset();
+      }
+
       // AC8: walking up to the glass machine returns to the exact spawn with
       // the same season and found set, and no season transition.
       hook.controls.position.set(glass.position.x, 0, glass.position.z + glass.exitRadius - 0.3);

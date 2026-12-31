@@ -63,4 +63,5 @@ Begrepet «karakter» brukes bredt (både skapninger og landemerker/bygg).
 - **Inngang:** Går spilleren inn i bekken foran kildefossen starter den samme hyperspeed- og fade-overgangen som ved sesongskifte, og spilleren havner i en egen huleverden.
 - **Hulen:** Bak spilleren står en vegg av vann (vår, sommer, høst) eller is (vinter). Tunnelvegger og tak har glødende edelsteiner i tidsmaskinens farger, og en labyrint med noen blindveier leder fram til et større rom.
 - **Glassmaskinen:** I det siste rommet står en gjennomsiktig kopi av tidsmaskinen. Den viser samme av/på-status som den virkelige maskinen hadde da spilleren gikk inn.
+- **Terningen:** I labyrinten ruller en stor, blind terning av samme glødende krystallmateriale som edelsteinene. Den står stille litt, tipper så 1–3 ruter og er farlig å ta på: berører spilleren den, havner spilleren rett tilbake ved starten av hulen. Den ser ikke spilleren, men trekker seg tilbake når den blir stående for nær inngangen.
 - **Retur:** Kommer spilleren nær glassmaskinen, går turen med hyperspeed tilbake til nøyaktig startpunktet. Sesongen og de oppdagede karakterene er uendret, og ingen sesongovergang utløses.
