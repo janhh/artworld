@@ -84,3 +84,5 @@ _No decisions yet._
 - 2026-12-31T12:00:53Z: Verification profile static trusted at SHA-256 c0f44caf4f527a5124bd3415651dcbae29e52e4490ef8231c33afc7f5166e09f.
 
 - 2026-12-31T12:01:48Z: Verification profile browser trusted at SHA-256 31d02ad7b414c7453588cde75c4cc0ba130dd9913679cc9542407919e491802d.
+
+- 2026-12-31T12:14:02Z: Final delivery approved.
