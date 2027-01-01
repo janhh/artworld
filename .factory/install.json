@@ -1,13 +1,13 @@
 {
   "factory_version": "0.3.0",
   "file_hashes": {
-    ".agents/agents/builder.md": "b6cad86acfe6ee74a98fdf4b4f3841c9d9d368a9abd332fcd2f1198ee85d72b8",
-    ".agents/agents/factory.md": "31fb3f5584ad96cf330f7405ed096495a60cc408536dee2a639c399e07f454d8",
-    ".agents/agents/planner.md": "7b5cbf2fdbb55ae77eb8d73dc3991d0461010fff22b17cd400e74fbd44bcb4b7",
-    ".agents/agents/reviewer.md": "fc7afa9f24344b31db98c63562e36216e8bf1d3059ee3c1ff497187bd0a50e0e",
+    ".agents/agents/builder.md": "67dca8c1d9005f87679d87896383c1ab428554163ecbea15c7b2c122d65ed19f",
+    ".agents/agents/factory.md": "7f8cbd2b7af3f48fabce6b9b24f3a7c1d124d57df3ba0f58a31e476c7bbcea29",
+    ".agents/agents/planner.md": "ce38d68dcff1adcee93a7f1a68d53b17059e2325e14ffa811e7613c154c456bc",
+    ".agents/agents/reviewer.md": "181fdd995d88291f1f04ac1a6586a0e91ab0dc1f607fbc324e450f0154e1880d",
     ".agents/hooks.json": "a753e7a8d0ccfdbd18e1b9563c2e991cd41d619dd84c59200bde0e675a371abf",
     ".agents/hooks/factory_guard.py": "9f820cfd89e04b9566472794317d2ce32936c0a888aaa3b7ae4f05a79e4be79c",
-    ".agents/rules/factory-antigravity.md": "4d58f0656527306338cb6a08fbab1d136ae1617a0aa51e70b5165e01d749089c",
+    ".agents/rules/factory-antigravity.md": "977eeb9005902b0392e3bcba8f76c86b7820cb2d1d650c6c383bf45e77e7704c",
     ".agents/skills/factory-approve/SKILL.md": "facd60433f62946742b08564775ec5447f7d4fb059ca42df7272f02511ef45ca",
     ".agents/skills/factory-new/SKILL.md": "cc8896b6287e07116f4d94d4489245d6a4eaa96b3a5e63917c111dcbb48a0638",
     ".agents/skills/factory-resume/SKILL.md": "fb165b2cdcea24edff6e0fb109e8eb3e8f19cca133600296882b1e2c6eec7b24",
@@ -61,5 +61,5 @@
   ],
   "schema_version": 2,
   "target": "antigravity",
-  "updated_at": "2027-01-01T19:52:47Z"
+  "updated_at": "2027-01-01T20:13:36Z"
 }
